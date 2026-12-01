@@ -513,34 +513,46 @@ function pgGeneral() {
     '<div><span>Bono promedio</span><b>' + pgMoney(KT.prom) + '</b><small>por cuadrilla que cobró</small></div>' +
     '<div><span>Costo por folio</span><b>' + pgMoney(KT.cpf) + '</b><small>' + inN(T.fol) + ' folios</small></div>' +
     '<div><span>Motos</span><b>' + mN + '</b><small>' + inN(mF) + ' folios · ' + pgMoney(mT) + '</small></div></div>';
-  h += pgChart(R.map(function (x) { var k = kpi(x); return { i: x.i, l: x.c.dist, n: x.c.nombre, pag: x.r.pag, cobz: k.cobz, cpf: k.cpf }; }), KT.cpf);
-  h += '<div class="tw2"><table class="rs"><thead><tr><th>Distrito</th><th class="r">Cuadrillas activas</th><th class="r">Cobraron bono</th><th class="r">Cobertura de bono</th><th class="r">Bono pagado</th><th class="r">Folios realizados</th><th class="r">Productividad</th><th class="r">Bono promedio</th><th class="r">Costo por folio</th></tr></thead><tbody>';
+  h += '<table class="rs rgt"><thead><tr><th>Distrito</th><th class="r">Activas</th><th class="r">Cobraron</th><th class="r">Cobertura</th><th class="r">Bono pagado</th><th class="r">Folios</th><th class="r">Productividad</th><th class="r">Bono prom.</th><th class="r">Costo / folio</th></tr></thead><tbody>';
   R.forEach(function (x) { var r = x.r, k = kpi(x);
-    h += '<tr class="st" onclick="inPick(' + x.i + ')"><td class="nm">' + esc(x.c.nombre) + ' <span style="color:var(--g4);font-weight:500">· ' + x.c.dist + '</span></td><td class="r">' + r.act + '</td><td class="r">' + r.cob + '</td><td class="r ' + (k.cobz < KT.cobz - 0.1 ? 'bad' : '') + '">' + pgPct(k.cobz) + '</td><td class="r"><b>' + pgMoney(r.pag) + '</b></td><td class="r">' + inN(r.fol) + '</td><td class="r">' + k.prod.toFixed(2) + '</td><td class="r">' + pgMoney(k.prom) + '</td><td class="r ' + (k.cpf > KT.cpf * 1.2 ? 'bad' : '') + '">' + pgMoney(k.cpf) + '</td></tr>'; });
-  h += '</tbody><tfoot><tr><td>Total</td><td class="r">' + T.act + '</td><td class="r">' + T.cob + '</td><td class="r">' + pgPct(KT.cobz) + '</td><td class="r">' + pgMoney(T.pag) + '</td><td class="r">' + inN(T.fol) + '</td><td class="r">' + KT.prod.toFixed(2) + '</td><td class="r">' + pgMoney(KT.prom) + '</td><td class="r">' + pgMoney(KT.cpf) + '</td></tr></tfoot></table></div>';
-  return h + '<div class="foot">Igual que la hoja "Resultados General": activas = cuadrillas con folios en la semana; productividad = folios ÷ activas ÷ 6; bono promedio = bono pagado ÷ cuadrillas que cobraron; costo por folio = bono pagado ÷ folios. En rojo: cobertura 10 pts abajo del total o costo por folio 20% arriba.</div></div>';
+    h += '<tr class="st" onclick="inPick(' + x.i + ')"><td class="nm">' + esc(x.c.nombre) + '</td><td class="r">' + r.act + '</td><td class="r">' + r.cob + '</td><td class="r ' + (k.cobz < KT.cobz - 0.1 ? 'bad' : '') + '">' + pgPct(k.cobz) + '</td><td class="r"><b>' + pgMoney(r.pag) + '</b></td><td class="r">' + inN(r.fol) + '</td><td class="r">' + k.prod.toFixed(2) + '</td><td class="r">' + pgMoney(k.prom) + '</td><td class="r ' + (k.cpf > KT.cpf * 1.2 ? 'bad' : '') + '">' + pgMoney(k.cpf) + '</td></tr>'; });
+  h += '</tbody><tfoot><tr><td>Total</td><td class="r">' + T.act + '</td><td class="r">' + T.cob + '</td><td class="r">' + pgPct(KT.cobz) + '</td><td class="r">' + pgMoney(T.pag) + '</td><td class="r">' + inN(T.fol) + '</td><td class="r">' + KT.prod.toFixed(2) + '</td><td class="r">' + pgMoney(KT.prom) + '</td><td class="r">' + pgMoney(KT.cpf) + '</td></tr></tfoot></table>';
+  h += '<div class="foot">Igual que la hoja "Resultados General": activas = cuadrillas con folios en la semana; productividad = folios ÷ activas ÷ 6; bono promedio = bono pagado ÷ cuadrillas que cobraron; costo por folio = bono pagado ÷ folios. En rojo: cobertura 10 pts abajo del total o costo por folio 20% arriba.</div></div>';
+  return h + pgTrend();
 }
-// Barras = bono pagado; línea = costo por folio (eje derecho); etiqueta = cobertura
-function pgChart(D, cpfT) {
-  if (!D.length) return '';
-  D = D.slice().sort(function (a, b) { return b.pag - a.pag; });
-  var W = Math.max(640, D.length * 52), H = 300, l = 56, r = 48, t = 24, b = 52, iw = W - l - r, ih = H - t - b, bw = iw / D.length;
-  var mx = Math.max.apply(null, D.map(function (d) { return d.pag; })) || 1, mc = Math.max.apply(null, D.map(function (d) { return d.cpf; }).concat([cpfT])) * 1.15 || 1;
-  function nice(v) { var p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
-  var st = nice(mx / 4); mx = Math.ceil(mx / st) * st;
-  var y = function (v) { return t + ih - v / mx * ih; }, yc = function (v) { return t + ih - v / mc * ih; };
-  var g = '';
-  for (var v = 0; v <= mx + 0.5; v += st) g += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--g2)"/><text x="' + (l - 8) + '" y="' + (y(v) + 4) + '" text-anchor="end" class="ax">' + (v >= 1000 ? '$' + Math.round(v / 1000) + 'k' : '$' + v) + '</text>';
-  g += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + yc(cpfT) + '" y2="' + yc(cpfT) + '" stroke="var(--amb)" stroke-dasharray="4 4"/><text x="' + (W - r + 6) + '" y="' + (yc(cpfT) + 4) + '" class="ax" fill="var(--amb-dk)">' + pgMoney(cpfT) + '</text>';
-  var pts = [];
-  D.forEach(function (d, k) { var x = l + k * bw, cx = x + bw / 2, bh = t + ih - y(d.pag);
-    g += '<g class="rgb" onclick="inPick(' + d.i + ')"><title>' + esc(d.n) + '\nBono pagado ' + pgMoney(d.pag) + '\nCobertura ' + pgPct(d.cobz) + '\nCosto por folio ' + pgMoney(d.cpf) + '</title><rect x="' + (x + bw * 0.18) + '" y="' + y(d.pag) + '" width="' + (bw * 0.64) + '" height="' + Math.max(bh, 0) + '" rx="3" fill="var(--qg)"/>' +
-      '<text x="' + cx + '" y="' + (y(d.pag) - 6) + '" text-anchor="middle" class="vl">' + pgPct(d.cobz) + '</text><text x="' + cx + '" y="' + (H - b + 16) + '" text-anchor="middle" class="ax lb">' + esc(d.l) + '</text></g>';
-    pts.push(cx + ',' + yc(d.cpf)); });
-  g += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--amb)" stroke-width="2"/>' + pts.map(function (p) { var q = p.split(','); return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="3.5" fill="#fff" stroke="var(--amb)" stroke-width="2"/>'; }).join('');
-  return '<div class="rgc"><div class="rgl"><span><i style="background:var(--qg)"></i>Bono pagado (número arriba = cobertura)</span><span><i style="background:var(--amb);height:3px"></i>Costo por folio · punteada = promedio</span></div><div class="rgsv"><svg viewBox="0 0 ' + W + ' ' + H + '" style="min-width:' + W + 'px">' + g + '</svg></div></div>';
+// ----- Tendencia por semana (como el DASHBOARD de Bonos General): pilar = bono pagado, líneas = métricas -----
+var PGT = { d: -1, on: { cobz: 1, prod: 1, cpf: 1 } };
+var PGT_M = [
+  { k: 'act', n: 'Cuadrillas activas', c: '#6e6e6e', f: function (v) { return inN(v); } },
+  { k: 'cobz', n: '% cobertura de bono', c: '#2563eb', f: pgPct },
+  { k: 'fol', n: '# folios', c: '#0f8b8d', f: function (v) { return inN(v); } },
+  { k: 'prod', n: 'Productividad', c: '#7c3aed', f: function (v) { return v.toFixed(2); } },
+  { k: 'prom', n: 'Bono promedio', c: '#db2777', f: pgMoney },
+  { k: 'cpf', n: 'Costo por folio', c: '#d97706', f: pgMoney }];
+function pgTSet(k) { if (k === 'd') PGT.d = +document.getElementById('pgTd').value; else PGT.on[k] = !PGT.on[k]; var e = document.getElementById('pgTrend'); if (e) e.outerHTML = pgTrend(); }
+function pgTrend() {
+  var S = PG.semanas, L = PG.distritos, sel = PGT.d >= 0 && L[PGT.d] ? [L[PGT.d]] : L;
+  var D = S.map(function (s, j) { var r = { act: 0, cob: 0, pag: 0, fol: 0 }; sel.forEach(function (c) { var g = c.gen[j]; r.act += g.act; r.cob += g.cob; r.pag += g.pag; r.fol += g.fol; });
+    r.cobz = r.act ? r.cob / r.act : 0; r.prod = r.act ? r.fol / r.act / 6 : 0; r.prom = r.cob ? r.pag / r.cob : 0; r.cpf = r.fol ? r.pag / r.fol : 0; r.s = s; return r; });
+  var h = '<div class="blk" id="pgTrend"><div class="blk-h"><span class="t">Tendencia por semana</span><span class="s"><select id="pgTd" class="rgsel" onchange="pgTSet(\'d\')"><option value="-1">Todos los distritos</option>' + L.map(function (c, i) { return '<option value="' + i + '"' + (i === PGT.d ? ' selected' : '') + '>' + esc(c.nombre) + '</option>'; }).join('') + '</select></span></div>';
+  h += '<div class="rgc"><div class="rgl"><span class="on"><i style="background:var(--qg)"></i>Bono pagado</span>' + PGT_M.map(function (m) { return '<button class="' + (PGT.on[m.k] ? 'on' : '') + '" onclick="pgTSet(\'' + m.k + '\')"><i style="background:' + m.c + '"></i>' + m.n + '</button>'; }).join('') + '</div>';
+  var M = PGT_M.filter(function (m) { return PGT.on[m.k]; }), n = D.length;
+  var W = Math.max(560, n * 150), bandH = 52, BZ = 150, l = 16, r = 16, t = 8, b = 46, LZ = M.length * bandH, H = t + LZ + 12 + BZ + b, ih = H - t - b, bw = (W - l - r) / n;
+  var mx = Math.max.apply(null, D.map(function (d) { return d.pag; })) || 1;
+  var g = '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + (t + ih) + '" y2="' + (t + ih) + '" stroke="var(--g2)"/>';
+  D.forEach(function (d, k) { var x = l + k * bw, cx = x + bw / 2, bh = d.pag / mx * BZ, y = t + ih - bh;
+    g += '<rect x="' + (x + bw * 0.22) + '" y="' + y + '" width="' + (bw * 0.56) + '" height="' + bh + '" rx="4" fill="var(--qg)" opacity="' + (d.s.abierta ? 0.45 : 1) + '"/>' +
+      '<text x="' + cx + '" y="' + (t + ih - 10) + '" text-anchor="middle" class="bv">' + pgMoney(d.pag) + '</text>' +
+      '<text x="' + cx + '" y="' + (H - b + 18) + '" text-anchor="middle" class="ax lb">Sem ' + d.s.n + (d.s.abierta ? ' *' : '') + '</text><text x="' + cx + '" y="' + (H - b + 33) + '" text-anchor="middle" class="ax">' + pgFecha(d.s.ini) + ' – ' + pgFecha(d.s.fin) + '</text>'; });
+  // cada línea en su propia franja (arriba de los pilares) para que no se encimen
+  var top = t;
+  M.forEach(function (m, mi) { var V = D.map(function (d) { return d[m.k]; }), lo = Math.min.apply(null, V), hi = Math.max.apply(null, V), y0 = top + mi * bandH + 16, y1 = top + (mi + 1) * bandH - 4;
+    var pts = D.map(function (d, k) { var cx = l + k * bw + bw / 2, cy = hi === lo ? (y0 + y1) / 2 : y1 - (d[m.k] - lo) / (hi - lo) * (y1 - y0); return [cx, cy, d[m.k]]; });
+    g += '<polyline points="' + pts.map(function (p) { return p[0] + ',' + p[1]; }).join(' ') + '" fill="none" stroke="' + m.c + '" stroke-width="2"/>' +
+      pts.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="#fff" stroke="' + m.c + '" stroke-width="2"/><text x="' + p[0] + '" y="' + (p[1] - 7) + '" text-anchor="middle" class="pv" fill="' + m.c + '">' + m.f(p[2]) + '</text>'; }).join(''); });
+  h += '<div class="rgsv"><svg viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg></div></div>';
+  return h + '<div class="foot">Cada pilar es una semana (bono pagado, sin contratistas y sin motos). Cada métrica va en su propia franja con su escala, así no se enciman; prende o apaga las que quieras arriba.' + (S.some(function (s) { return s.abierta; }) ? ' * semana en curso.' : '') + ' Cambia el rango de semanas en el menú de la izquierda.</div></div>';
 }
-
 // ----- Motos: auditoría tal cual la hoja Motos -----
 function pgMotoFol(ci, ti, j) { PGCI = ci; pgFol(ti, j); }
 function pgMotos() {
