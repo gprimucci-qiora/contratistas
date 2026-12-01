@@ -107,3 +107,8 @@ Descargas: "Descargar este contratista" (HTML) y "Descargar todos (.zip)" (JSZip
 - Pronóstico: ritmo de todo el mes vs más peso a última semana (no decidido; hoy = todo el mes).
 - Logo en alta resolución/SVG (hoy recorte de PNG de la hoja de marca).
 - Hallazgos del Excel de cálculo de sep-2026 (columna "Real" desalineada en Glosario, recolecciones en festivo no pagadas, fila Total hasta 162, flotantes sin ROUND) — ver memoria del proyecto.
+
+### 2026-12-01 · Resultados general y Motos (tab interno, Preview de pago)
+- "Pago por distrito" abre con **Resultados general** (réplica de la hoja "Resultados General"): selector de semana, KPIs, gráfica (barras = bono pagado con % de cobertura; línea = costo por folio) y tabla por distrito. Sin contratistas y sin motos; activas = folios > 0; productividad = folios ÷ activas ÷ 6.
+- Nueva vista **Motos · destajo**: tal cual la hoja Motos (usuario, técnico, distrito y tipo de la propia hoja; folios y monto por semana; tramos y tope), más el descuento por faltas y lo que se paga. Al dar clic en los folios se abre el drilldown. Se ignora la fila "Insertar arriba" (totales).
+- Validado con el archivo del 29-nov, semana 47: total $854,950 y motos $14,325 / 769 folios, igual que el Excel. Diferencias conocidas: GES/GLM ±$1,500 (MEGE3GDLT1445 y MEGE3GDLT2070, por la regla "Min mantenimiento" que solo aplica Resultados General) y GPR (el Excel cuenta una fila "Moto" con 15 folios).
