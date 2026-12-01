@@ -238,7 +238,16 @@ function pgCompute() {
   P.det.forEach(function (x) {
     if (!isInt(x.u, x.ctr)) return;
     var t = get(x.u, x.suc, x.nom, x.tipo); if (x.metas && x.metas[0]) t.metas = x.metas; if (x.coord && !t.coord) t.coord = String(x.coord).replace(/\s+/g, ' ').trim();
-    idx.forEach(function (i, j) { var a = x.w[i], o = t.w[j]; o.dias += a[0]; o.ord += a[1]; o.ordM += a[7] || 0; o.extra += a[2]; o.base += a[3]; o.adic += a[4]; o.desc += a[5]; o.tot += a[6]; });
+    // Motos y Moto Reco se pagan a destajo (hoja Motos): su bono por OS de Detalle no se paga (igual que Resultados).
+    var esMoto = /moto/i.test(x.tipo), rg = RG.suc[String(x.suc || '').trim()];
+    idx.forEach(function (i, j) {
+      var a = x.w[i], o = t.w[j]; o.dias += a[0]; o.ord += a[1]; o.ordM += a[7] || 0;
+      if (esMoto) { o.esMoto = true; return; }
+      // Descuento por inasistencia siempre por regla (Supuestos), aunque en el Excel se haya capturado a mano
+      var sub = a[3] + a[4], f = pgFactor(a[0], rg), d = -Math.round(sub * f);
+      if (Math.abs((sub + d) - a[6]) > 0.5) { o.ajExcel = (o.ajExcel || 0) + a[6]; o.aj = true; }
+      o.extra += a[2]; o.base += a[3]; o.adic += a[4]; o.desc += d; o.tot += sub + d;
+    });
   });
   Object.keys(P.motos || {}).forEach(function (u) {
     var tt = DATA.tec[u]; if (!tt || !isInt(u)) return;
@@ -442,4 +451,11 @@ function pgFol(i, j) {
   openMo(h);
   var mo = document.getElementById('mo');
   Array.prototype.forEach.call(mo.querySelectorAll('.pfd[href]'), function (a) { a.onclick = function (e) { e.preventDefault(); var el = document.getElementById(a.getAttribute('href').slice(1)); if (el) mo.scrollTo({ top: el.offsetTop - 70, behavior: 'smooth' }); }; });
+}
+
+// Factor de descuento por inasistencia (Supuestos: con 4 días o menos 100%, con 5 días 50%)
+function pgFactor(dias, rg) {
+  var L = (rg && rg.desc && rg.desc.length ? rg.desc : [[5, 0.5], [4, 1]]).slice().sort(function (a, b) { return a[0] - b[0]; });
+  for (var k = 0; k < L.length; k++) if (dias <= L[k][0]) return L[k][1];
+  return 0;
 }
