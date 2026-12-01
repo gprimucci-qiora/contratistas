@@ -160,6 +160,7 @@ function inSide() {
   d1.textContent = pago ? '⬇ Descargar pago de este distrito' : '⬇ Descargar este distrito';
   dA.textContent = pago ? '⬇ Pago de todos los distritos (.zip)' : '⬇ Descargar todos (.zip)';
   dA.style.display = pago && PG.error ? 'none' : '';
+  document.getElementById('inDlCFO').style.display = pago && !PG.error ? '' : 'none';
 }
 function inDraw() {
   inSide();
@@ -522,13 +523,14 @@ function pgGeneral() {
 }
 // ----- Tendencia por semana (como el DASHBOARD de Bonos General): pilar = bono pagado, líneas = métricas -----
 var PGT = { d: -1, on: { cobz: 1, prod: 1, cpf: 1 } };
-var PGT_M = [
+function pgTMdef() { return [
   { k: 'act', n: 'Cuadrillas activas', c: '#6e6e6e', f: function (v) { return inN(v); } },
   { k: 'cobz', n: '% cobertura de bono', c: '#2563eb', f: pgPct },
   { k: 'fol', n: '# folios', c: '#0f8b8d', f: function (v) { return inN(v); } },
   { k: 'prod', n: 'Productividad', c: '#7c3aed', f: function (v) { return v.toFixed(2); } },
   { k: 'prom', n: 'Bono promedio', c: '#db2777', f: pgMoney },
-  { k: 'cpf', n: 'Costo por folio', c: '#d97706', f: pgMoney }];
+  { k: 'cpf', n: 'Costo por folio', c: '#d97706', f: pgMoney }]; }
+var PGT_M = pgTMdef();
 function pgTSet(k) { if (k === 'd') PGT.d = +document.getElementById('pgTd').value; else PGT.on[k] = !PGT.on[k]; var e = document.getElementById('pgTrend'); if (e) e.outerHTML = pgTrend(); }
 function pgTrend() {
   var S = PG.semanas, L = PG.distritos, sel = PGT.d >= 0 && L[PGT.d] ? [L[PGT.d]] : L;
@@ -577,3 +579,25 @@ function pgMotos() {
     '<td class="r">' + pgMoney(T.monto) + '</td><td class="r">' + pgMoney(T.desc) + '</td><td class="r">' + pgMoney(T.monto + T.desc) + '</td></tr></tfoot></table></div></div>';
   return h + '<div class="foot">Folios y montos tal cual la hoja Motos (folios de Cierre Iguala por semana). Da clic en los folios para ver el detalle. Desc. faltas: días con folios en la semana, misma regla que las cuadrillas.' + (open ? ' La semana en curso no entra al total.' : '') + '</div></div>';
 }
+
+// ----- HTML completo para CFO: resumen, tendencia, motos, todos los distritos y drill downs -----
+function pgExportCFO() {
+  var css = document.querySelector('style').textContent;
+  var fns = [esc, titleName, inN, pgMoney, pgFecha, pgOrd, pgPct, pgCls, pgFol, pgDescTxt, pgReglas, pgCur, pgSemTxt, pgTh, pgRender, pgTec, pgResumen, pgGeneral, pgWk, pgSetW, pgTMdef, pgTSet, pgTrend, pgMotos, pgMotoFol, openMo, closeMo].map(function (f) { return f.toString(); }).join('\n');
+  var data = 'var INI=-1,PGCI=-1,PGW=' + PGW + ';var PGT=' + JSON.stringify(PGT) + ';var PGT_M=pgTMdef();var PG=' + JSON.stringify({ corte: PG.corte, semanas: PG.semanas, distritos: PG.distritos, motosL: PG.motosL, vig: PG.vig, motos: PG.motos, auxR: PG.auxR }).replace(/</g, '\\u003c') + ';';
+  var app = 'function $(id){return document.getElementById(id)}' +
+    'function inDraw(){var v=$("inview");v.innerHTML=INI===-2?pgMotos():INI<0?pgResumen():pgRender(pgCur());' +
+    '$("xr").className=INI===-1?"on":"";$("xm").className=INI===-2?"on":"";$("xd").value=INI>=0?INI:"";}' +
+    'function inPick(i){INI=i;inDraw();window.scrollTo(0,0)}' +
+    '$("xd").innerHTML="<option value=\\"\\">Ir a un distrito…</option>"+PG.distritos.map(function(c,i){return "<option value=\\""+i+"\\">"+esc(c.nombre)+"</option>"}).join("");' +
+    '$("xd").onchange=function(){if(this.value!=="")inPick(+this.value)};' +
+    '$("mo").onclick=function(e){if(e.target.id==="mo")closeMo()};document.addEventListener("keydown",function(e){if(e.key==="Escape")closeMo()});inDraw();';
+  var js = data + '\n' + fns + '\n' + app;
+  return '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>Pago cuadrillas internas · ' + esc(pgSemTxt()) + '</title><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">' +
+    '<style>' + css + '.xbar{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--g2)}.xbar>div{max-width:1180px;margin:0 auto;padding:12px 32px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.xbar img{height:28px;margin-right:auto}.xbar button,.xbar select{border:1px solid var(--g2);background:#fff;color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.xbar button.on{background:var(--ink);border-color:var(--ink);color:#fff}@media print{.xbar{display:none}}</style></head><body>' +
+    '<div class="xbar"><div><img src="' + LOGO + '" alt="QiORA Conecta"><button id="xr" onclick="inPick(-1)">Resumen</button><button id="xm" onclick="inPick(-2)">Motos · destajo</button><select id="xd"></select><button onclick="window.print()">Imprimir / PDF</button></div></div>' +
+    '<div id="inview"></div><div class="mo" id="mo"><div class="mc" id="mc"></div></div><script>' + js + '<\/script></body></' + 'html>';
+}
+function pgDownloadCFO() { saveBlob(new Blob([pgExportCFO()], { type: 'text/html' }), 'Pago_internas_CFO_' + pgTag() + '.html'); }
+document.getElementById('inDlCFO').onclick = pgDownloadCFO;
