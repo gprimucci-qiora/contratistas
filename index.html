@@ -541,7 +541,7 @@ function leerPago(wb) {
   var det = [];
   for (i = h + 1; i < A.length; i++) { var r = A[i]; if (!r || !r[iu]) continue;
     var x = { u: String(r[iu]).trim(), suc: String(r[is] || ''), nom: String(r[inn] || ''), tipo: String(r[it] || ''), ctr: String(r[ic] || ''), coord: ico >= 0 && r[ico] ? String(r[ico]) : '', metas: mc >= 0 ? [pN(r[mc]), pN(r[mc + 1]), pN(r[mc + 2])] : null, w: [] };
-    for (w = 0; w < sem.length; w++) x.w.push([pN(r[c.dias + w]), pN(r[c.ord + w]), pN(r[c.extra + w]), pN(r[c.base + w]), pN(r[c.adic + w]), pN(r[c.desc + w]), pN(r[c.tot + w]), pN(r[c.res + w]) + pN(r[c.man + w]) + pN(r[c.emp + w])]);
+    for (w = 0; w < sem.length; w++) x.w.push([pN(r[c.dias + w]), pN(r[c.ord + w]), pN(r[c.extra + w]), pN(r[c.base + w]), pN(r[c.adic + w]), pN(r[c.desc + w]), pN(r[c.tot + w]), pN(r[c.res + w]) + pN(r[c.man + w]) + pN(r[c.emp + w]), pN(r[c.man + w])]);
     det.push(x); }
   var motos = {}, M = wb.Sheets['Motos'];
   if (M) { var B = XLSX.utils.sheet_to_json(M, { header: 1, raw: true }), mh = pRow(B, function (r) { return pCol(r, 'USUARIO FFM') >= 0; });
@@ -562,9 +562,9 @@ function leerReglas(wb, X) {
   var R = { suc: {}, vig: null, motos: null, aux: null }, S = wb.Sheets['Supuestos'];
   if (S) { var A = XLSX.utils.sheet_to_json(S, { header: 1, raw: true }), h = pRow(A, function (r) { return pCol(r, 'META BASE') >= 0 && pCol(r, 'SUCURSAL') >= 0; });
     for (var i = 0; i < A.length && i < 20; i++) { var r = A[i] || []; for (var j = 0; j < r.length; j++) if (pU(r[j]) === 'VIGENTE DESDE:' && r[j + 1] instanceof Date) R.vig = pD(r[j + 1]); }
-    if (h >= 0) { var H = A[h], gg = A[h - 1] || [], d = pCol(gg, 'DESCUENTO POR INASISTENCIA'), k = { s: pCol(H, 'SUCURSAL'), t: pCol(H, 'TIPO'), mb: pCol(H, 'META BASE'), mm: pCol(H, 'META MEDIO'), ma: pCol(H, 'META ALTO'), bb: pCol(H, 'BONO BASE'), bm: pCol(H, 'BONO MEDIO'), ba: pCol(H, 'BONO ALTO'), ad: pCol(H, 'OS ADICIONAL'), fe: pCol(H, 'FACTOR EMPRESARIAL') };
+    if (h >= 0) { var H = A[h], gg = A[h - 1] || [], d = pCol(gg, 'DESCUENTO POR INASISTENCIA'), k = { s: pCol(H, 'SUCURSAL'), t: pCol(H, 'TIPO'), mb: pCol(H, 'META BASE'), mm: pCol(H, 'META MEDIO'), ma: pCol(H, 'META ALTO'), bb: pCol(H, 'BONO BASE'), bm: pCol(H, 'BONO MEDIO'), ba: pCol(H, 'BONO ALTO'), ad: pCol(H, 'OS ADICIONAL'), fe: pCol(H, 'FACTOR EMPRESARIAL'), mn: pCol(H, 'MIN. MANTENIMIENTO') };
       for (i = h + 1; i < A.length; i++) { r = A[i]; if (!r || !r[k.s] || pU(r[k.s]).indexOf('CTA-') !== 0) continue;
-        var o = { tipo: r[k.t], metas: [pN(r[k.mb]), pN(r[k.mm]), pN(r[k.ma])], bonos: [pN(r[k.bb]), pN(r[k.bm]), pN(r[k.ba])], adic: pN(r[k.ad]), fe: pN(r[k.fe]), desc: [] };
+        var o = { tipo: r[k.t], metas: [pN(r[k.mb]), pN(r[k.mm]), pN(r[k.ma])], bonos: [pN(r[k.bb]), pN(r[k.bm]), pN(r[k.ba])], adic: pN(r[k.ad]), fe: pN(r[k.fe]), minMan: k.mn >= 0 && r[k.mn] != null && r[k.mn] !== '' ? pN(r[k.mn]) : null, desc: [] };
         if (d >= 0) for (j = d; typeof H[j] === 'number'; j++) o.desc.push([H[j], pN(r[j])]);
         R.suc[String(r[k.s]).trim()] = o; } } }
   var M = wb.Sheets['Motos'];

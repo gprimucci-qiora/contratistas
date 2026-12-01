@@ -215,7 +215,7 @@ document.getElementById('inChg').onclick = function () { location.reload(); };
 var INM = 'prod', PG = null, PGR = null;
 function pgMoney(n) { n = Math.round(n || 0); return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US'); }
 function pgFecha(k) { return (+k.slice(8, 10)) + ' ' + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][+k.slice(5, 7) - 1]; }
-var PGCI = -1, PGW = -1;
+var PGCI = -1, PGW = -1, PG_MANT_ALTA = 24;
 function pgCur() { return PG.distritos[INI >= 0 ? INI : PGCI]; }
 function pgCompute() {
   var P = DATA.pago;
@@ -246,9 +246,16 @@ function pgCompute() {
       var a = x.w[i], o = t.w[j]; o.dias += a[0]; o.ord += a[1]; o.ordM += a[7] || 0;
       if (esMoto) { o.esMoto = true; return; }
       // Descuento por inasistencia siempre por regla (Supuestos), aunque en el Excel se haya capturado a mano
-      var sub = a[3] + a[4], f = pgFactor(a[0], rg), d = -Math.round(sub * f);
+      // Bono base como la hoja Resultados: con Min. mantenimiento (Supuestos) o más, la meta alta baja a 24
+      var base = a[3];
+      if (rg && rg.metas && rg.bonos && rg.metas[0]) {
+        var R = Math.floor(a[7] + 1e-9), mA = rg.minMan != null && a[8] >= rg.minMan ? PG_MANT_ALTA : rg.metas[2];
+        base = R < rg.metas[0] ? 0 : R >= mA ? rg.bonos[2] : R >= rg.metas[1] ? rg.bonos[1] : rg.bonos[0];
+        if (mA !== rg.metas[2]) o.mant = true;
+      }
+      var sub = base + a[4], f = pgFactor(a[0], rg), d = -Math.round(sub * f);
       if (Math.abs((sub + d) - a[6]) > 0.5) { o.ajExcel = (o.ajExcel || 0) + a[6]; o.aj = true; }
-      o.extra += a[2]; o.base += a[3]; o.adic += a[4]; o.desc += d; o.tot += sub + d; o.osOrd += a[1]; o.osTot += sub + d;
+      o.extra += a[2]; o.base += base; o.adic += a[4]; o.desc += d; o.tot += sub + d; o.osOrd += a[1]; o.osTot += sub + d;
     });
   });
   // Motos: todas las filas de la hoja Motos (para auditar tal cual el Excel); las internas además entran al pago de su distrito
@@ -413,6 +420,7 @@ function pgReglas(c, hasM) {
     h += '<div class="pgrc"><div class="pgrt">Extras y descuentos</div><ul>' +
       '<li><b>+' + pgMoney(r.adic) + '</b> por cada orden arriba de ' + r.metas[2] + '.</li>' +
       '<li>Las órdenes <b>empresariales cuentan ×' + r.fe + '</b> para llegar a la meta.</li>' +
+      (r.minMan != null && r.minMan < 1000 ? '<li>Con <b>' + r.minMan + ' mantenimientos o más</b> en la semana, la meta alta baja a <b>24</b> órdenes.</li>' : '') +
       '<li>Faltas: ' + pgDescTxt(r) + '.</li></ul></div>';
   }
   if (hasM && PG.motos && PG.motos.tramos.length) {
