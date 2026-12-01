@@ -252,7 +252,15 @@ function pgCompute() {
   Object.keys(P.motos || {}).forEach(function (u) {
     var tt = DATA.tec[u]; if (!tt || !isInt(u)) return;
     var m = P.motos[u], t = get(u, tt.sucursal, tt.nombre, 'Moto');
-    sem.forEach(function (s, j) { var v = m[s.n]; if (!v) return; t.w[j].motoFol += v[0]; t.w[j].moto += v[1]; t.w[j].tot += v[1]; });
+    var rg = RG.suc[String(tt.sucursal || '').trim()], F = (DATA.fol || {})[u] || [];
+    sem.forEach(function (s, j) {
+      var v = m[s.n]; if (!v) return;
+      // Destajo de motos con el mismo descuento por inasistencia (días con folios en la semana)
+      var dd = {}; F.forEach(function (f) { if (f[0] >= s.ini && f[0] <= s.fin) dd[f[0]] = 1; });
+      var dias = Object.keys(dd).length, o = t.w[j], d = -Math.round(v[1] * pgFactor(dias, rg));
+      if (!o.dias) o.dias = dias;
+      o.motoFol += v[0]; o.moto += v[1]; o.desc += d; o.tot += v[1] + d;
+    });
   });
   (P.aux || []).forEach(function (a) {
     var tt = DATA.tec[a.u]; if (!tt || !isInt(a.u)) return;
@@ -317,7 +325,7 @@ function pgRender(c) {
   c.tecs.forEach(function (t, i) {
     h += '<tr><td class="nm"><a href="javascript:void 0" onclick="pgTec(' + i + ')">' + esc(titleName(t.nombre)) + '</a><div class="pgsd">' + esc(t.u.join(' · ')) + '</div></td><td><span class="pgsk">' + esc(t.tipo || '—') + '</span></td><td class="pgco">' + (t.coord ? esc(titleName(t.coord)) : '—') + '</td>';
     t.w.forEach(function (o, j) {
-      var sub = o.motoFol ? o.motoFol + ' folios' : o.dias ? o.dias + ' días · ' + pgOrd(o.ordM) + ' órd.' : 'no trabajó';
+      var sub = o.motoFol ? (o.dias ? o.dias + ' días · ' : '') + o.motoFol + ' folios' : o.dias ? o.dias + ' días · ' + pgOrd(o.ordM) + ' órd.' : 'no trabajó';
       var ck = t.f && t.f[j] && t.f[j].length;
       h += '<td class="r' + (S[j].abierta ? ' pgop' : '') + (!o.tot && o.dias ? ' pgz' : '') + (ck ? ' pgck" onclick="pgFol(' + i + ',' + j + ')" title="Ver folios de la semana' : '') + '">' + (o.tot ? pgMoney(o.tot) : '—') + '<div class="pgsd">' + sub + '</div></td>';
     });
@@ -393,7 +401,7 @@ function pgReglas(c, hasM) {
     var T = PG.motos.tramos;
     h += '<div class="pgrc"><div class="pgrt">Motos (pago por folio)</div><table class="tt"><tr><th>Folios en la semana</th><th class="r">Por folio</th></tr>' +
       T.map(function (t, i) { return '<tr><td>' + (i === T.length - 1 ? t[0] + ' o más' : t[0] + ' a ' + t[1]) + '</td><td class="r">' + (t[2] ? '<b>' + pgMoney(t[2]) + '</b>' : 'Sin pago') + '</td></tr>'; }).join('') +
-      '</table>' + (PG.motos.tope ? '<div class="pgsd" style="white-space:normal;margin-top:6px">Tope: ' + pgMoney(PG.motos.tope) + ' por semana.</div>' : '') + '</div>';
+      '</table><div class="pgsd" style="white-space:normal;margin-top:6px">' + (PG.motos.tope ? 'Tope: ' + pgMoney(PG.motos.tope) + ' por semana. ' : '') + 'Faltas: mismo descuento que las cuadrillas.</div></div>';
   }
   if (c.aux.length && PG.auxR) h += '<div class="pgrc"><div class="pgrt">Auxiliares</div><ul><li>El auxiliar gana <b>' + pgMoney(PG.auxR.bono / 4) + '</b> por cada semana que su técnico gana el bono de <b>' + pgMoney(PG.auxR.tope) + '</b>.</li></ul></div>';
   if (!r) h += '<div class="pgrc"><div class="pgrt">Bono por semana</div><ul><li>Según la meta de órdenes que alcanza la cuadrilla en la semana (base, media o alta).</li><li>Faltas: ' + pgDescTxt(null) + '.</li></ul></div>';
