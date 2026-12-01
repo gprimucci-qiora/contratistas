@@ -141,7 +141,8 @@ var IN_FEST = Calc.FESTIVOS;
 function inSide() {
   var pago = INM === 'pago';
   var h = '<div class="pgseg"><button class="' + (pago ? '' : 'on') + '" onclick="inMode(\'prod\')">Productividad</button><button class="' + (pago ? 'on' : '') + '" onclick="inMode(\'pago\')">Preview de pago</button></div>' +
-    '<button class="nv' + (INI < 0 ? ' on' : '') + '" onclick="inPick(-1)">▦ ' + (pago ? 'Pago por distrito' : 'Resumen por distrito') + '</button>';
+    '<button class="nv' + (INI === -1 ? ' on' : '') + '" onclick="inPick(-1)">▦ ' + (pago ? 'Pago por distrito' : 'Resumen por distrito') + '</button>' +
+    (pago && !PG.error && PG.motosL && PG.motosL.length ? '<button class="nv' + (INI === -2 ? ' on' : '') + '" onclick="inPick(-2)">Motos · destajo</button>' : '');
   document.getElementById('innv').innerHTML = h;
   document.getElementById('inmesbox').style.display = pago ? 'none' : '';
   document.getElementById('pgsembox').style.display = pago && !PG.error ? '' : 'none';
@@ -163,8 +164,8 @@ function inSide() {
 function inDraw() {
   inSide();
   var v = document.getElementById('inview');
-  if (INM === 'pago') v.innerHTML = PG.error ? '<div class="pg"><div class="err">' + esc(PG.error) + '</div></div>' : INI < 0 ? pgResumen() : pgRender(pgCur());
-  else v.innerHTML = INI < 0 ? inResumen() : inRender(inCur());
+  if (INM === 'pago') v.innerHTML = PG.error ? '<div class="pg"><div class="err">' + esc(PG.error) + '</div></div>' : INI === -2 ? pgMotos() : INI < 0 ? pgResumen() : pgRender(pgCur());
+  else { if (INI < -1) INI = -1; v.innerHTML = INI < 0 ? inResumen() : inRender(inCur()); }
 }
 function inPick(i) { INI = i; inDraw(); window.scrollTo(0, 0); }
 function inRun() {
@@ -214,7 +215,8 @@ document.getElementById('inChg').onclick = function () { location.reload(); };
 var INM = 'prod', PG = null, PGR = null;
 function pgMoney(n) { n = Math.round(n || 0); return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US'); }
 function pgFecha(k) { return (+k.slice(8, 10)) + ' ' + ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][+k.slice(5, 7) - 1]; }
-function pgCur() { return PG.distritos[INI]; }
+var PGCI = -1, PGW = -1;
+function pgCur() { return PG.distritos[INI >= 0 ? INI : PGCI]; }
 function pgCompute() {
   var P = DATA.pago;
   if (!P || P.error || !P.det) return { error: P && P.error ? P.error : 'El archivo no trae la hoja "Detalle de servicios" con el bono de internas.' };
@@ -231,7 +233,7 @@ function pgCompute() {
   function get(u, suc, nom, tipo) {
     var dd = inDist(suc), k = inNorm(nom || u), g = D[dd.k] || (D[dd.k] = { dist: dd.k, nombre: dd.n, map: {}, tecs: [], auxM: {}, regla: RG.suc[String(suc || '').trim()] || null }), t = g.map[k];
     if (!g.regla && RG.suc[String(suc || '').trim()]) g.regla = RG.suc[String(suc || '').trim()];
-    if (!t) { t = g.map[k] = { nombre: String(nom || u).replace(/\s+/g, ' ').trim(), u: [], tipo: tipo || '', metas: null, w: sem.map(function () { return { dias: 0, ord: 0, ordM: 0, extra: 0, base: 0, adic: 0, desc: 0, motoFol: 0, moto: 0, tot: 0 }; }) }; g.tecs.push(t); }
+    if (!t) { t = g.map[k] = { nombre: String(nom || u).replace(/\s+/g, ' ').trim(), u: [], tipo: tipo || '', metas: null, w: sem.map(function () { return { dias: 0, ord: 0, ordM: 0, extra: 0, base: 0, adic: 0, desc: 0, motoFol: 0, moto: 0, tot: 0, osOrd: 0, osTot: 0 }; }) }; g.tecs.push(t); }
     if (t.u.indexOf(u) < 0) t.u.push(u);
     return t;
   }
@@ -246,20 +248,27 @@ function pgCompute() {
       // Descuento por inasistencia siempre por regla (Supuestos), aunque en el Excel se haya capturado a mano
       var sub = a[3] + a[4], f = pgFactor(a[0], rg), d = -Math.round(sub * f);
       if (Math.abs((sub + d) - a[6]) > 0.5) { o.ajExcel = (o.ajExcel || 0) + a[6]; o.aj = true; }
-      o.extra += a[2]; o.base += a[3]; o.adic += a[4]; o.desc += d; o.tot += sub + d;
+      o.extra += a[2]; o.base += a[3]; o.adic += a[4]; o.desc += d; o.tot += sub + d; o.osOrd += a[1]; o.osTot += sub + d;
     });
   });
+  // Motos: todas las filas de la hoja Motos (para auditar tal cual el Excel); las internas además entran al pago de su distrito
+  var motosL = [];
   Object.keys(P.motos || {}).forEach(function (u) {
-    var tt = DATA.tec[u]; if (!tt || !isInt(u)) return;
-    var m = P.motos[u], t = get(u, tt.sucursal, tt.nombre, 'Moto');
-    var rg = RG.suc[String(tt.sucursal || '').trim()], F = (DATA.fol || {})[u] || [];
+    var tt = DATA.tec[u] || {}, m = P.motos[u], rg = RG.suc[String(tt.sucursal || '').trim()], F = (DATA.fol || {})[u] || [];
+    var sc = m._d || tt.sucursal || '', row = { u: u, nombre: String(m._n || tt.nombre || u).replace(/\s+/g, ' ').trim(), suc: sc, dist: sc ? inDist(sc).n : '—', tipo: m._t || '', int: isInt(u), w: [] };
     sem.forEach(function (s, j) {
-      var v = m[s.n]; if (!v) return;
+      var v = m[s.n] || [0, 0], dd = {}; F.forEach(function (f) { if (f[0] >= s.ini && f[0] <= s.fin) dd[f[0]] = 1; });
+      var dias = Object.keys(dd).length, d = v[1] ? -Math.round(v[1] * pgFactor(dias, rg)) : 0;
+      row.w.push({ fol: v[0], monto: v[1], dias: dias, desc: d });
+    });
+    if (row.w.some(function (x) { return x.fol || x.monto; })) motosL.push(row);
+    if (!row.int || !DATA.tec[u]) return;
+    var t = get(u, tt.sucursal, tt.nombre, 'Moto'); row.t = t;
+    row.w.forEach(function (x, j) {
+      if (!x.monto) return;
       // Destajo de motos con el mismo descuento por inasistencia (días con folios en la semana)
-      var dd = {}; F.forEach(function (f) { if (f[0] >= s.ini && f[0] <= s.fin) dd[f[0]] = 1; });
-      var dias = Object.keys(dd).length, o = t.w[j], d = -Math.round(v[1] * pgFactor(dias, rg));
-      if (!o.dias) o.dias = dias;
-      o.motoFol += v[0]; o.moto += v[1]; o.desc += d; o.tot += v[1] + d;
+      var o = t.w[j]; if (!o.dias) o.dias = x.dias;
+      o.motoFol += x.fol; o.moto += x.monto; o.desc += x.desc; o.tot += x.monto + x.desc;
     });
   });
   (P.aux || []).forEach(function (a) {
@@ -288,7 +297,15 @@ function pgCompute() {
     return g;
   }).filter(function (g) { return g.tecs.length; });
   out.sort(function (a, b) { return a.nombre.localeCompare(b.nombre); });
-  return { corte: corte, avail: avail, semanas: sem, distritos: out, vig: RG.vig || null, motos: RG.motos || null, auxR: RG.aux || null };
+  // Resultados General (igual que la hoja del Excel): sin contratistas y sin motos
+  out.forEach(function (g, ci) {
+    g.gen = sem.map(function (s, j) { var r = { act: 0, cob: 0, pag: 0, fol: 0 };
+      g.tecs.forEach(function (t) { var o = t.w[j]; if (o.osOrd > 0) { r.act++; r.fol += o.osOrd; } if (o.osTot > 0) { r.cob++; r.pag += o.osTot; } }); return r; });
+    g.tecs.forEach(function (t, ti) { t._ci = ci; t._ti = ti; });
+  });
+  motosL.forEach(function (r) { r.ci = r.t ? r.t._ci : -1; r.ti = r.t ? r.t._ti : -1; delete r.t; r.total = 0; r.fol = 0; r.desc = 0; r.w.forEach(function (x, j) { if (!sem[j].abierta) { r.total += x.monto; r.fol += x.fol; r.desc += x.desc; } }); });
+  motosL.sort(function (a, b) { return a.dist.localeCompare(b.dist) || a.nombre.localeCompare(b.nombre); });
+  return { corte: corte, avail: avail, semanas: sem, motosL: motosL, distritos: out, vig: RG.vig || null, motos: RG.motos || null, auxR: RG.aux || null };
 }
 function pgSemTxt() {
   var S = PG.semanas.filter(function (s) { return !s.abierta; });
@@ -303,7 +320,8 @@ function pgResumen() {
   L.forEach(function (c) { T.n += c.tecs.length; T.b += c.conBono; T.t += c.total; c.semTot.forEach(function (v, j) { T.s[j] += v; }); });
   var h = '<div class="pg wide"><div class="pg-h"><div class="ey">Cuadrillas internas · Preview de pago · ' + pgSemTxt() + '</div><h1>Pago por distrito</h1>';
   h += '<div class="meta"><span><b>' + L.length + '</b> distritos</span><span>Cuadrillas con bono: <b>' + T.b + ' de ' + T.n + '</b></span><span>Total a pagar: <b>' + pgMoney(T.t) + '</b></span><span>Datos al <b>' + pgFecha(PG.corte) + '</b></span></div></div>';
-  h += '<div class="blk"><div class="tw2"><table class="rs"><thead><tr><th>Distrito</th><th class="r">Cuadrillas con bono</th>' + pgTh() + '<th class="r">Total a pagar</th></tr></thead><tbody>';
+  h += pgGeneral();
+  h += '<div class="blk"><div class="blk-h"><span class="t">Total a pagar por semana</span><span class="s">incluye motos y auxiliares</span></div><div class="tw2"><table class="rs"><thead><tr><th>Distrito</th><th class="r">Cuadrillas con bono</th>' + pgTh() + '<th class="r">Total a pagar</th></tr></thead><tbody>';
   L.forEach(function (c, i) {
     h += '<tr class="st" onclick="inPick(' + i + ')"><td class="nm">' + esc(c.nombre) + ' <span style="color:var(--g4);font-weight:500">· ' + c.dist + '</span></td><td class="r">' + c.conBono + ' de ' + c.tecs.length + '</td>' +
       c.semTot.map(function (v, j) { return '<td class="r' + (S[j].abierta ? ' pgop' : '') + '">' + (v ? pgMoney(v) : '—') + '</td>'; }).join('') + '<td class="r"><b>' + pgMoney(c.total) + '</b></td></tr>';
@@ -411,7 +429,7 @@ function pgRange() {
   var a = +document.getElementById('pgA').value, b = +document.getElementById('pgB').value;
   if (this && this.id === 'pgA' && a > b) b = a; if (this && this.id === 'pgB' && b < a) a = b;
   var cur = INI >= 0 && PG.distritos[INI] ? PG.distritos[INI].dist : null;
-  PGR = { a: a, b: b }; PG = pgCompute(); PG._d = DATA; INI = -1;
+  PGR = { a: a, b: b }; PGW = -1; PG = pgCompute(); PG._d = DATA; INI = -1;
   if (cur) PG.distritos.forEach(function (c, i) { if (c.dist === cur) INI = i; });
   inDraw();
 }
@@ -466,4 +484,76 @@ function pgFactor(dias, rg) {
   var L = (rg && rg.desc && rg.desc.length ? rg.desc : [[5, 0.5], [4, 1]]).slice().sort(function (a, b) { return a[0] - b[0]; });
   for (var k = 0; k < L.length; k++) if (dias <= L[k][0]) return L[k][1];
   return 0;
+}
+
+// ----- Resultados General (hoja del Excel): una semana, sin contratistas y sin motos -----
+function pgWk() { var S = PG.semanas; if (PGW >= 0 && PGW < S.length) return PGW; for (var j = S.length - 1; j >= 0; j--) if (!S[j].abierta) return j; return S.length - 1; }
+function pgSetW(j) { PGW = j; inDraw(); }
+function pgPct(n) { return Math.round(n * 100) + '%'; }
+function pgGeneral() {
+  var S = PG.semanas, j = pgWk(), s = S[j], L = PG.distritos, T = { act: 0, cob: 0, pag: 0, fol: 0 };
+  var R = L.map(function (c, i) { var r = c.gen[j]; T.act += r.act; T.cob += r.cob; T.pag += r.pag; T.fol += r.fol; return { i: i, c: c, r: r }; }).filter(function (x) { return x.r.act; });
+  var mT = 0, mF = 0, mN = 0; (PG.motosL || []).forEach(function (m) { var x = m.w[j]; if (x.fol) mN++; mT += x.monto; mF += x.fol; });
+  var auxT = 0; L.forEach(function (c) { c.aux.forEach(function (a) { auxT += a.m[j]; }); });
+  function kpi(c) { var r = c.r; return { cobz: r.act ? r.cob / r.act : 0, prod: r.act ? r.fol / r.act / 6 : 0, prom: r.cob ? r.pag / r.cob : 0, cpf: r.fol ? r.pag / r.fol : 0 }; }
+  var KT = kpi({ r: T });
+  var h = '<div class="blk"><div class="blk-h"><span class="t">Resultados general · Semana ' + s.n + '</span><span class="s">' + pgFecha(s.ini) + ' – ' + pgFecha(s.fin) + (s.abierta ? ' · en curso' : '') + ' · sin contratistas y sin motos</span></div>';
+  if (S.length > 1) h += '<div class="rgw">' + S.map(function (x, k) { return '<button class="' + (k === j ? 'on' : '') + '" onclick="pgSetW(' + k + ')">Sem ' + x.n + (x.abierta ? ' · en curso' : '') + '</button>'; }).join('') + '</div>';
+  h += '<div class="rgk"><div><span>Bono pagado</span><b>' + pgMoney(T.pag) + '</b><small>+ motos ' + pgMoney(mT) + (auxT ? ' · aux ' + pgMoney(auxT) : '') + '</small></div>' +
+    '<div><span>Cobertura de bono</span><b>' + pgPct(KT.cobz) + '</b><small>' + T.cob + ' de ' + T.act + ' cuadrillas</small></div>' +
+    '<div><span>Productividad</span><b>' + KT.prod.toFixed(2) + '</b><small>folios por cuadrilla al día</small></div>' +
+    '<div><span>Bono promedio</span><b>' + pgMoney(KT.prom) + '</b><small>por cuadrilla que cobró</small></div>' +
+    '<div><span>Costo por folio</span><b>' + pgMoney(KT.cpf) + '</b><small>' + inN(T.fol) + ' folios</small></div>' +
+    '<div><span>Motos</span><b>' + mN + '</b><small>' + inN(mF) + ' folios · ' + pgMoney(mT) + '</small></div></div>';
+  h += pgChart(R.map(function (x) { var k = kpi(x); return { i: x.i, l: x.c.dist, n: x.c.nombre, pag: x.r.pag, cobz: k.cobz, cpf: k.cpf }; }), KT.cpf);
+  h += '<div class="tw2"><table class="rs"><thead><tr><th>Distrito</th><th class="r">Cuadrillas activas</th><th class="r">Cobraron bono</th><th class="r">Cobertura de bono</th><th class="r">Bono pagado</th><th class="r">Folios realizados</th><th class="r">Productividad</th><th class="r">Bono promedio</th><th class="r">Costo por folio</th></tr></thead><tbody>';
+  R.forEach(function (x) { var r = x.r, k = kpi(x);
+    h += '<tr class="st" onclick="inPick(' + x.i + ')"><td class="nm">' + esc(x.c.nombre) + ' <span style="color:var(--g4);font-weight:500">· ' + x.c.dist + '</span></td><td class="r">' + r.act + '</td><td class="r">' + r.cob + '</td><td class="r ' + (k.cobz < KT.cobz - 0.1 ? 'bad' : '') + '">' + pgPct(k.cobz) + '</td><td class="r"><b>' + pgMoney(r.pag) + '</b></td><td class="r">' + inN(r.fol) + '</td><td class="r">' + k.prod.toFixed(2) + '</td><td class="r">' + pgMoney(k.prom) + '</td><td class="r ' + (k.cpf > KT.cpf * 1.2 ? 'bad' : '') + '">' + pgMoney(k.cpf) + '</td></tr>'; });
+  h += '</tbody><tfoot><tr><td>Total</td><td class="r">' + T.act + '</td><td class="r">' + T.cob + '</td><td class="r">' + pgPct(KT.cobz) + '</td><td class="r">' + pgMoney(T.pag) + '</td><td class="r">' + inN(T.fol) + '</td><td class="r">' + KT.prod.toFixed(2) + '</td><td class="r">' + pgMoney(KT.prom) + '</td><td class="r">' + pgMoney(KT.cpf) + '</td></tr></tfoot></table></div>';
+  return h + '<div class="foot">Igual que la hoja "Resultados General": activas = cuadrillas con folios en la semana; productividad = folios ÷ activas ÷ 6; bono promedio = bono pagado ÷ cuadrillas que cobraron; costo por folio = bono pagado ÷ folios. En rojo: cobertura 10 pts abajo del total o costo por folio 20% arriba.</div></div>';
+}
+// Barras = bono pagado; línea = costo por folio (eje derecho); etiqueta = cobertura
+function pgChart(D, cpfT) {
+  if (!D.length) return '';
+  D = D.slice().sort(function (a, b) { return b.pag - a.pag; });
+  var W = Math.max(640, D.length * 52), H = 300, l = 56, r = 48, t = 24, b = 52, iw = W - l - r, ih = H - t - b, bw = iw / D.length;
+  var mx = Math.max.apply(null, D.map(function (d) { return d.pag; })) || 1, mc = Math.max.apply(null, D.map(function (d) { return d.cpf; }).concat([cpfT])) * 1.15 || 1;
+  function nice(v) { var p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+  var st = nice(mx / 4); mx = Math.ceil(mx / st) * st;
+  var y = function (v) { return t + ih - v / mx * ih; }, yc = function (v) { return t + ih - v / mc * ih; };
+  var g = '';
+  for (var v = 0; v <= mx + 0.5; v += st) g += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--g2)"/><text x="' + (l - 8) + '" y="' + (y(v) + 4) + '" text-anchor="end" class="ax">' + (v >= 1000 ? '$' + Math.round(v / 1000) + 'k' : '$' + v) + '</text>';
+  g += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + yc(cpfT) + '" y2="' + yc(cpfT) + '" stroke="var(--amb)" stroke-dasharray="4 4"/><text x="' + (W - r + 6) + '" y="' + (yc(cpfT) + 4) + '" class="ax" fill="var(--amb-dk)">' + pgMoney(cpfT) + '</text>';
+  var pts = [];
+  D.forEach(function (d, k) { var x = l + k * bw, cx = x + bw / 2, bh = t + ih - y(d.pag);
+    g += '<g class="rgb" onclick="inPick(' + d.i + ')"><title>' + esc(d.n) + '\nBono pagado ' + pgMoney(d.pag) + '\nCobertura ' + pgPct(d.cobz) + '\nCosto por folio ' + pgMoney(d.cpf) + '</title><rect x="' + (x + bw * 0.18) + '" y="' + y(d.pag) + '" width="' + (bw * 0.64) + '" height="' + Math.max(bh, 0) + '" rx="3" fill="var(--qg)"/>' +
+      '<text x="' + cx + '" y="' + (y(d.pag) - 6) + '" text-anchor="middle" class="vl">' + pgPct(d.cobz) + '</text><text x="' + cx + '" y="' + (H - b + 16) + '" text-anchor="middle" class="ax lb">' + esc(d.l) + '</text></g>';
+    pts.push(cx + ',' + yc(d.cpf)); });
+  g += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--amb)" stroke-width="2"/>' + pts.map(function (p) { var q = p.split(','); return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="3.5" fill="#fff" stroke="var(--amb)" stroke-width="2"/>'; }).join('');
+  return '<div class="rgc"><div class="rgl"><span><i style="background:var(--qg)"></i>Bono pagado (número arriba = cobertura)</span><span><i style="background:var(--amb);height:3px"></i>Costo por folio · punteada = promedio</span></div><div class="rgsv"><svg viewBox="0 0 ' + W + ' ' + H + '" style="min-width:' + W + 'px">' + g + '</svg></div></div>';
+}
+
+// ----- Motos: auditoría tal cual la hoja Motos -----
+function pgMotoFol(ci, ti, j) { PGCI = ci; pgFol(ti, j); }
+function pgMotos() {
+  var S = PG.semanas, L = PG.motosL || [], M = PG.motos, open = S.some(function (s) { return s.abierta; });
+  var T = { fol: 0, monto: 0, desc: 0, s: S.map(function () { return [0, 0]; }) };
+  L.forEach(function (r) { T.fol += r.fol; T.monto += r.total; T.desc += r.desc; r.w.forEach(function (x, j) { T.s[j][0] += x.fol; T.s[j][1] += x.monto; }); });
+  var h = '<div class="pg wide"><div class="pg-h"><div class="ey">Cuadrillas internas · Preview de pago · ' + pgSemTxt() + '</div><h1>Motos · esquema de destajo</h1>';
+  h += '<div class="meta"><span><b>' + L.length + '</b> motos con folios</span><span>Folios a pagar: <b>' + inN(T.fol) + '</b></span><span>Monto a pagar: <b>' + pgMoney(T.monto) + '</b></span>' + (T.desc ? '<span>Descuento por faltas: <b>' + pgMoney(T.desc) + '</b></span>' : '') + '</div></div>';
+  if (M && M.tramos) h += '<div class="blk"><div class="pgrg"><div class="pgrc"><div class="pgrt">Metas (hoja Motos)</div><table class="tt"><thead><tr><th>De</th><th>A</th><th class="r">$ por folio</th></tr></thead><tbody>' +
+    M.tramos.map(function (x) { return '<tr><td>' + x[0] + '</td><td>' + (x[1] != null ? x[1] : 'en adelante') + '</td><td class="r">' + pgMoney(x[2]) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+    '<div class="pgrc"><div class="pgrt">Cómo se paga</div><ul><li>Folios de la semana × $ del tramo que alcanza.</li><li>Tope por semana: <b>' + pgMoney(M.tope) + '</b>.</li><li>No cobran el bono por OS de Detalle de servicios.</li><li>En el pago se aplica el descuento por faltas (' + pgDescTxt(null) + ').</li></ul></div></div></div>';
+  h += '<div class="blk"><div class="tw2"><table class="rs"><thead><tr><th>Usuario FFM</th><th>Técnico</th><th>Distrito</th><th>Tipo</th>' +
+    S.map(function (s) { return '<th class="r' + (s.abierta ? ' pgop' : '') + '">Folios<br>sem ' + s.n + '</th>'; }).join('') + S.map(function (s) { return '<th class="r' + (s.abierta ? ' pgop' : '') + '">Monto<br>sem ' + s.n + '</th>'; }).join('') +
+    '<th class="r">Monto total</th><th class="r">Desc. faltas</th><th class="r">A pagar</th></tr></thead><tbody>';
+  L.forEach(function (r) {
+    h += '<tr><td class="pgsd" style="white-space:nowrap">' + esc(r.u) + '</td><td class="nm">' + esc(titleName(r.nombre)) + (r.int ? '' : ' <span class="pgsk">no interno</span>') + '</td><td>' + esc(r.dist) + '</td><td>' + esc(r.tipo || '—') + '</td>' +
+      r.w.map(function (x, j) { var ck = r.ci >= 0 && x.fol; return '<td class="r' + (S[j].abierta ? ' pgop' : '') + (ck ? ' pgck" onclick="pgMotoFol(' + r.ci + ',' + r.ti + ',' + j + ')" title="Ver folios' : '') + '">' + (x.fol || '—') + '</td>'; }).join('') +
+      r.w.map(function (x, j) { return '<td class="r' + (S[j].abierta ? ' pgop' : '') + (x.fol && !x.monto ? '" style="color:var(--g4)' : '') + '" title="' + x.dias + ' días con folios">' + (x.monto ? pgMoney(x.monto) : x.fol ? '$0' : '—') + '</td>'; }).join('') +
+      '<td class="r">' + pgMoney(r.total) + '</td><td class="r">' + (r.desc ? pgMoney(r.desc) : '—') + '</td><td class="r"><b>' + pgMoney(r.total + r.desc) + '</b></td></tr>';
+  });
+  h += '</tbody><tfoot><tr><td colspan="4">Total</td>' + T.s.map(function (v, j) { return '<td class="r' + (S[j].abierta ? ' pgop' : '') + '">' + inN(v[0]) + '</td>'; }).join('') + T.s.map(function (v, j) { return '<td class="r' + (S[j].abierta ? ' pgop' : '') + '">' + pgMoney(v[1]) + '</td>'; }).join('') +
+    '<td class="r">' + pgMoney(T.monto) + '</td><td class="r">' + pgMoney(T.desc) + '</td><td class="r">' + pgMoney(T.monto + T.desc) + '</td></tr></tfoot></table></div></div>';
+  return h + '<div class="foot">Folios y montos tal cual la hoja Motos (folios de Cierre Iguala por semana). Da clic en los folios para ver el detalle. Desc. faltas: días con folios en la semana, misma regla que las cuadrillas.' + (open ? ' La semana en curso no entra al total.' : '') + '</div></div>';
 }
