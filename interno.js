@@ -157,8 +157,8 @@ function inSide() {
   }).join('');
   var d1 = document.getElementById('inDl1'), dA = document.getElementById('inDlAll');
   d1.style.display = INI < 0 || (pago && PG.error) ? 'none' : '';
-  d1.textContent = pago ? '⬇ Descargar pago de este distrito' : '⬇ Descargar este distrito';
-  dA.textContent = pago ? '⬇ Pago de todos los distritos (.zip)' : '⬇ Descargar todos (.zip)';
+  d1.textContent = pago ? '⬇ Folios de este distrito (gerente)' : '⬇ Descargar este distrito';
+  dA.textContent = pago ? '⬇ Folios de todos los distritos (.zip)' : '⬇ Descargar todos (.zip)';
   dA.style.display = pago && PG.error ? 'none' : '';
   document.getElementById('inDlCFO').style.display = pago && !PG.error ? '' : 'none';
 }
@@ -201,7 +201,7 @@ function inDownloadOne() {
   var c = inCur(); if (c) saveBlob(new Blob([inExport(c)], { type: 'text/html' }), inFile(c)); }
 function inDownloadAll() {
   if (INM === 'pago') { var z = new JSZip(); PG.distritos.forEach(function (c) { z.file(pgFile(c), pgExport(c)); });
-    z.generateAsync({ type: 'blob' }).then(function (b) { saveBlob(b, 'Pago_cuadrillas_internas_' + pgTag() + '.zip'); }); return; }
+    z.generateAsync({ type: 'blob' }).then(function (b) { saveBlob(b, 'Folios_cuadrillas_internas_' + pgTag() + '.zip'); }); return; }
   var zip = new JSZip(); IN.distritos.forEach(function (c) { zip.file(inFile(c), inExport(c)); });
   zip.generateAsync({ type: 'blob' }).then(function (b) { saveBlob(b, 'Cuadrillas_internas_' + IN.monthKey + '.zip'); });
 }
@@ -234,7 +234,7 @@ function pgCompute() {
   function get(u, suc, nom, tipo) {
     var dd = inDist(suc), k = inNorm(nom || u), g = D[dd.k] || (D[dd.k] = { dist: dd.k, nombre: dd.n, map: {}, tecs: [], auxM: {}, regla: RG.suc[String(suc || '').trim()] || null }), t = g.map[k];
     if (!g.regla && RG.suc[String(suc || '').trim()]) g.regla = RG.suc[String(suc || '').trim()];
-    if (!t) { t = g.map[k] = { nombre: String(nom || u).replace(/\s+/g, ' ').trim(), u: [], tipo: tipo || '', metas: null, w: sem.map(function () { return { dias: 0, ord: 0, ordM: 0, extra: 0, base: 0, adic: 0, desc: 0, motoFol: 0, moto: 0, tot: 0, osOrd: 0, osTot: 0 }; }) }; g.tecs.push(t); }
+    if (!t) { t = g.map[k] = { nombre: String(nom || u).replace(/\s+/g, ' ').trim(), u: [], tipo: tipo || '', metas: null, w: sem.map(function () { return { dias: 0, ord: 0, ordM: 0, extra: 0, base: 0, adic: 0, desc: 0, motoFol: 0, moto: 0, tot: 0, osOrd: 0, osTot: 0, res: 0, man: 0, empF: 0 }; }) }; g.tecs.push(t); }
     if (t.u.indexOf(u) < 0) t.u.push(u);
     return t;
   }
@@ -244,7 +244,7 @@ function pgCompute() {
     // Motos y Moto Reco se pagan a destajo (hoja Motos): su bono por OS de Detalle no se paga (igual que Resultados).
     var esMoto = /moto/i.test(x.tipo), rg = RG.suc[String(x.suc || '').trim()];
     idx.forEach(function (i, j) {
-      var a = x.w[i], o = t.w[j]; o.dias += a[0]; o.ord += a[1]; o.ordM += a[7] || 0;
+      var a = x.w[i], o = t.w[j]; o.dias += a[0]; o.ord += a[1]; o.ordM += a[7] || 0; o.res += a[9] || 0; o.man += a[8] || 0; o.empF += a[10] || 0;
       if (esMoto) { o.esMoto = true; return; }
       // Descuento por inasistencia siempre por regla (Supuestos), aunque en el Excel se haya capturado a mano
       // Bono base como la hoja Resultados: con Min. mantenimiento (Supuestos) o más, la meta alta baja a 24
@@ -386,17 +386,67 @@ function pgTec(i) {
   openMo(h);
 }
 function pgTag() { var S = PG.semanas.filter(function (s) { return !s.abierta; }); return 'sem' + (S.length ? S[0].n + (S.length > 1 ? '-' + S[S.length - 1].n : '') : ''); }
-function pgFile(c) { return 'Pago_internas_' + slug(c.nombre) + '_' + pgTag() + '.html'; }
+function pgFile(c) { return 'Folios_' + slug(c.nombre) + '_' + pgTag() + '.html'; }
+// Desglose por distrito para gerentes: solo folios, sin montos, sin logo ni marca (los montos los calcula cada gerente)
+function pgFolData(c) {
+  var fe = (c.regla && c.regla.fe) || 1.5;
+  var tecs = c.tecs.map(function (t) {
+    var w = t.w.map(function (o) { return { dias: o.dias, ord: o.ord, res: o.res, man: o.man, emp: Math.round(o.empF / fe), empF: o.empF, ordM: o.ordM, motoFol: o.motoFol }; });
+    var n = 0; w.forEach(function (o, j) { if (!PG.semanas[j].abierta) n += o.motoFol || o.ord; });
+    return { nombre: t.nombre, u: t.u, tipo: t.tipo, coord: t.coord || '', w: w, n: n, f: t.f };
+  });
+  tecs.sort(function (a, b) { return b.n - a.n || titleName(a.nombre).localeCompare(titleName(b.nombre)); });
+  return { nombre: c.nombre, dist: c.dist, regla: { fe: fe }, tecs: tecs };
+}
+function pgRenderF(c) {
+  var S = PG.semanas, fe = c.regla.fe, hasM = c.tecs.some(function (t) { return t.w.some(function (o) { return o.motoFol; }); });
+  var sT = S.map(function (s, j) { var v = 0; c.tecs.forEach(function (t) { v += t.w[j].motoFol || t.w[j].ord; }); return v; }), tot = 0;
+  sT.forEach(function (v, j) { if (!S[j].abierta) tot += v; });
+  var h = '<div class="pg wide"><div class="pg-h"><div class="ey">Cuadrillas internas · Folios por semana · ' + pgSemTxt() + '</div><h1>' + esc(c.nombre) + '</h1>';
+  h += '<div class="meta"><span>Distrito <b>' + c.dist + '</b></span><span><b>' + c.tecs.length + '</b> cuadrillas</span><span>Folios: <b>' + tot.toLocaleString('en-US') + '</b></span><span>Datos al <b>' + pgFecha(PG.corte) + '</b></span></div></div>';
+  h += '<div class="blk"><div class="blk-h"><span class="t">Folios por semana</span><span class="s">todas las cuadrillas del distrito</span></div><div class="pgcards">';
+  S.forEach(function (s, j) { h += '<div class="ac' + (s.abierta ? ' pgop' : '') + '"><div class="g">' + sT[j].toLocaleString('en-US') + '</div><b>Semana ' + s.n + '</b><span>' + pgFecha(s.ini) + ' – ' + pgFecha(s.fin) + (s.abierta ? ' · en curso' : '') + '</span></div>'; });
+  h += '</div></div>';
+  h += '<div class="blk"><div class="blk-h"><span class="t">Folios por cuadrilla</span><span class="s">Clic en el nombre para ver el desglose · clic en una semana para ver sus folios</span></div><div class="tw2"><table class="rs pgt"><thead><tr><th>Cuadrilla</th><th>Skill</th><th>Coordinador</th>' + pgTh() + '</tr></thead><tbody>';
+  c.tecs.forEach(function (t, i) {
+    h += '<tr><td class="nm"><a href="javascript:void 0" onclick="pgTecF(' + i + ')">' + esc(titleName(t.nombre)) + '</a><div class="pgsd">' + esc(t.u.join(' · ')) + '</div></td><td><span class="pgsk">' + esc(t.tipo || '—') + '</span></td><td class="pgco">' + (t.coord ? esc(titleName(t.coord)) : '—') + '</td>';
+    t.w.forEach(function (o, j) {
+      var n = o.motoFol || o.ord, ck = t.f && t.f[j] && t.f[j].length;
+      var sub = o.motoFol ? (o.dias ? o.dias + ' días<br>' : '') + 'moto' : o.dias ? o.dias + ' días<br>R' + o.res + ' · M' + o.man + ' · E' + o.emp : 'no trabajó';
+      h += '<td class="r' + (S[j].abierta ? ' pgop' : '') + (ck ? ' pgck" onclick="pgFol(' + i + ',' + j + ')" title="Ver folios de la semana' : '') + '">' + (n ? '<b>' + n + '</b>' : '—') + '<div class="pgsd">' + sub + '</div></td>';
+    });
+    h += '</tr>';
+  });
+  h += '</tbody><tfoot><tr><td colspan="3">Total</td>' + sT.map(function (v, j) { return '<td class="r' + (S[j].abierta ? ' pgop' : '') + '">' + v.toLocaleString('en-US') + '</td>'; }).join('') + '</tr></tfoot></table></div></div>';
+  h += '<div class="foot">R = residenciales · M = mantenimiento · E = empresariales. Para la meta = residenciales + mantenimiento + empresariales × ' + fe + '.' + (hasM ? ' En motos se muestran los folios a pagar de la semana.' : '') + ' Conteo de folios con datos al ' + pgFecha(PG.corte) + (S.some(function (s) { return s.abierta; }) ? '; la semana en curso todavía no cierra' : '') + '. Documento informativo.</div></div>';
+  return h;
+}
+function pgTecF(i) {
+  var c = pgCur(), t = c.tecs[i], S = PG.semanas, fe = c.regla.fe, hasM = t.w.some(function (o) { return o.motoFol; }), hasD = t.w.some(function (o) { return o.ord; });
+  var h = '<div class="mh"><div><div class="t">' + esc(titleName(t.nombre)) + '</div><div class="st">' + esc(t.u.join(' · ')) + ' · ' + esc(c.nombre) + (t.tipo ? ' · ' + esc(t.tipo) : '') + (t.coord ? ' · Coord. ' + esc(titleName(t.coord)) : '') + '</div></div><button class="x" onclick="closeMo()">✕</button></div><div class="mb">';
+  h += '<div class="tw2"><table class="rs"><thead><tr><th>Semana</th><th class="r">Días</th>' + (hasD ? '<th class="r">Resid.</th><th class="r">Mant.</th><th class="r">Empr.</th><th class="r">Empr. ×' + fe + '</th><th class="r">Para la meta</th><th class="r">Totales</th>' : '') + (hasM ? '<th class="r">Moto</th>' : '') + '</tr></thead><tbody>';
+  var T = { dias: 0, res: 0, man: 0, emp: 0, empF: 0, ordM: 0, ord: 0, motoFol: 0 };
+  t.w.forEach(function (o, j) {
+    var ck = t.f && t.f[j] && t.f[j].length;
+    if (!S[j].abierta) for (var k in T) T[k] += o[k];
+    h += '<tr class="' + (S[j].abierta ? 'pgop' : '') + (ck ? ' pgck" onclick="pgFol(' + i + ',' + j + ')' : '') + '"><td>' + (ck ? '<a href="javascript:void 0">Sem ' + S[j].n + ' ›</a>' : 'Sem ' + S[j].n) + '<div class="pgsd">' + pgFecha(S[j].ini) + ' – ' + pgFecha(S[j].fin) + (S[j].abierta ? ' · en curso' : '') + '</div></td><td class="r">' + (o.dias || '—') + '</td>' +
+      (hasD ? '<td class="r">' + o.res + '</td><td class="r">' + o.man + '</td><td class="r">' + o.emp + '</td><td class="r">' + pgOrd(o.empF) + '</td><td class="r">' + pgOrd(o.ordM) + '</td><td class="r"><b>' + o.ord + '</b></td>' : '') +
+      (hasM ? '<td class="r"><b>' + (o.motoFol || '—') + '</b></td>' : '') + '</tr>';
+  });
+  h += '</tbody><tfoot><tr><td>Total' + (S.some(function (s) { return s.abierta; }) ? ' (sin semana en curso)' : '') + '</td><td class="r">' + T.dias + '</td>' + (hasD ? '<td class="r">' + T.res + '</td><td class="r">' + T.man + '</td><td class="r">' + T.emp + '</td><td class="r">' + pgOrd(T.empF) + '</td><td class="r">' + pgOrd(T.ordM) + '</td><td class="r">' + T.ord + '</td>' : '') + (hasM ? '<td class="r">' + T.motoFol + '</td>' : '') + '</tr></tfoot></table></div>';
+  h += '<div class="how">Clic en una semana para ver sus folios día por día.' + (hasM ? ' Moto = folios a pagar de la hoja de motos (son los mismos folios de residenciales/mantenimiento).' : '') + (hasD ? ' Para la meta = residenciales + mantenimiento + empresariales × ' + fe + '.' : '') + '</div></div>';
+  openMo(h);
+}
 function pgExport(c) {
   var css = document.querySelector('style').textContent;
-  var fns = [esc, titleName, pgMoney, pgFecha, pgOrd, pgCls, pgFol, pgDescTxt, pgReglas, pgCur, pgSemTxt, pgTh, pgRender, pgTec, openMo, closeMo].map(function (f) { return f.toString(); }).join('\n');
-  var data = 'var INI=0;var PG=' + JSON.stringify({ corte: PG.corte, semanas: PG.semanas, distritos: [c], vig: PG.vig, motos: PG.motos, auxR: PG.auxR }).replace(/</g, '\\u003c') + ';';
+  var fns = [esc, titleName, pgFecha, pgOrd, pgCls, pgFol, pgCur, pgSemTxt, pgTh, pgRenderF, pgTecF, openMo, closeMo].map(function (f) { return f.toString(); }).join('\n') + '\n' + pgFolKF.toString().replace('pgFolKF', 'pgFolK');
+  var data = 'var INI=0;window.PGF=1;var PG=' + JSON.stringify({ corte: PG.corte, semanas: PG.semanas, distritos: [pgFolData(c)] }).replace(/</g, '\\u003c') + ';';
   var js = data + '\n' + fns + '\nfunction $(id){return document.getElementById(id)}\n' +
-    'document.getElementById("mo").onclick=function(e){if(e.target.id==="mo")closeMo()};document.addEventListener("keydown",function(e){if(e.key==="Escape")closeMo()});document.getElementById("inview").innerHTML=pgRender(pgCur());';
+    'document.getElementById("mo").onclick=function(e){if(e.target.id==="mo")closeMo()};document.addEventListener("keydown",function(e){if(e.key==="Escape")closeMo()});document.getElementById("inview").innerHTML=pgRenderF(pgCur());';
   return '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<title>Pago cuadrillas internas ' + esc(c.nombre) + '</title><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">' +
-    '<style>' + css + '.xbar{background:#fff;border-bottom:1px solid var(--g2)}.xbar div{max-width:1120px;margin:0 auto;padding:16px 48px;display:flex;justify-content:space-between;align-items:center}.xbar img{height:30px}.xbar button{border:none;background:var(--ink);color:#fff;border-radius:10px;padding:9px 14px;font-weight:700}@media print{.xbar button{display:none}}</style></head><body>' +
-    '<div class="xbar"><div><img src="' + LOGO + '" alt="QiORA Conecta"><button onclick="window.print()">Imprimir / PDF</button></div></div>' +
+    '<title>Folios cuadrillas internas ' + esc(c.nombre) + '</title><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">' +
+    '<style>' + css + '.xbar{background:#fff;border-bottom:1px solid var(--g2)}.xbar div{max-width:1120px;margin:0 auto;padding:12px 48px;display:flex;justify-content:flex-end;align-items:center}.xbar button{border:none;background:var(--ink);color:#fff;border-radius:10px;padding:9px 14px;font-weight:700}@media print{.xbar{display:none}}</style></head><body>' +
+    '<div class="xbar"><div><button onclick="window.print()">Imprimir / PDF</button></div></div>' +
     '<div id="inview"></div><div class="mo" id="mo"><div class="mc" id="mc"></div></div><script>' + js + '<\/script></body></' + 'html>';
 }
 function inMode(m) {
@@ -459,10 +509,10 @@ function pgFol(i, j) {
   for (var d = new Date(s.ini + 'T12:00:00'), k = 0; k < 7; k++, d.setDate(d.getDate() + 1)) days.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
   var mx = Math.max.apply(null, days.map(function (x) { return porDia[x] || 0; }).concat([1])), meta = cnt.Residencial + cnt.Mantenimiento + cnt.Empresarial * fe;
   var h = '<div class="mh"><div><div class="t">' + esc(titleName(t.nombre)) + '</div><div class="st">Semana ' + s.n + ' · ' + pgFecha(s.ini) + ' – ' + pgFecha(s.fin) + ' · ' + esc(t.u.join(' · ')) + (t.tipo ? ' · ' + esc(t.tipo) : '') + '</div></div><button class="x" onclick="closeMo()">✕</button></div><div class="mb pf">';
-  h += '<button class="pgback" onclick="pgTec(' + i + ')">‹ Todas las semanas</button>';
+  h += '<button class="pgback" onclick="' + (window.PGF ? 'pgTecF' : 'pgTec') + '(' + i + ')">‹ Todas las semanas</button>';
   h += '<div class="pfsum"><div class="pfk"><span>Folios</span><b>' + L.length + '</b><small>' + Object.keys(porDia).length + ' días con folios</small></div>' +
     '<div class="pfk"><span>Para la meta</span><b>' + pgOrd(meta) + '</b><small>' + (t.metas ? 'metas ' + t.metas.join(' / ') : 'órdenes que cuentan') + '</small></div>' +
-    '<div class="pfk ' + (o.tot ? 'ok' : 'no') + '"><span>Bono de la semana</span><b>' + (o.tot ? pgMoney(o.tot) : '$0') + '</b><small>' + (o.motoFol ? o.motoFol + ' folios de moto' : o.dias + ' días trabajados') + '</small></div></div>';
+    pgFolK(o) + '</div>';
   h += '<div class="pfweek">' + days.map(function (x) {
     var n = porDia[x] || 0, dd = new Date(x + 'T12:00:00');
     return '<a class="pfd' + (n ? '' : ' z') + (x > PG.corte ? ' fut' : '') + '"' + (n ? ' href="#pf' + x + '"' : '') + '><i style="height:' + Math.max(4, Math.round(n / mx * 46)) + 'px"></i><b>' + (x > PG.corte ? '·' : n) + '</b><span>' + DN[dd.getDay()].slice(0, 3) + ' ' + dd.getDate() + '</span></a>';
@@ -488,6 +538,8 @@ function pgFol(i, j) {
   Array.prototype.forEach.call(mo.querySelectorAll('.pfd[href]'), function (a) { a.onclick = function (e) { e.preventDefault(); var el = document.getElementById(a.getAttribute('href').slice(1)); if (el) mo.scrollTo({ top: el.offsetTop - 70, behavior: 'smooth' }); }; });
 }
 
+function pgFolK(o) { return '<div class="pfk ' + (o.tot ? 'ok' : 'no') + '"><span>Bono de la semana</span><b>' + (o.tot ? pgMoney(o.tot) : '$0') + '</b><small>' + (o.motoFol ? o.motoFol + ' folios de moto' : o.dias + ' días trabajados') + '</small></div>'; }
+function pgFolKF(o) { return '<div class="pfk"><span>Días trabajados</span><b>' + (o.dias || 0) + '</b><small>' + (o.motoFol ? o.motoFol + ' folios de moto' : 'en la semana') + '</small></div>'; }
 // Factor de descuento por inasistencia (Supuestos: con 4 días o menos 100%, con 5 días 50%)
 function pgFactor(dias, rg) {
   var L = (rg && rg.desc && rg.desc.length ? rg.desc : [[5, 0.5], [4, 1]]).slice().sort(function (a, b) { return a[0] - b[0]; });
@@ -583,7 +635,7 @@ function pgMotos() {
 // ----- HTML completo para CFO: resumen, tendencia, motos, todos los distritos y drill downs -----
 function pgExportCFO() {
   var css = document.querySelector('style').textContent;
-  var fns = [esc, titleName, inN, pgMoney, pgFecha, pgOrd, pgPct, pgCls, pgFol, pgDescTxt, pgReglas, pgCur, pgSemTxt, pgTh, pgRender, pgTec, pgResumen, pgGeneral, pgWk, pgSetW, pgTMdef, pgTSet, pgTrend, pgMotos, pgMotoFol, openMo, closeMo].map(function (f) { return f.toString(); }).join('\n');
+  var fns = [esc, titleName, inN, pgMoney, pgFecha, pgOrd, pgPct, pgCls, pgFol, pgFolK, pgDescTxt, pgReglas, pgCur, pgSemTxt, pgTh, pgRender, pgTec, pgResumen, pgGeneral, pgWk, pgSetW, pgTMdef, pgTSet, pgTrend, pgMotos, pgMotoFol, openMo, closeMo].map(function (f) { return f.toString(); }).join('\n');
   var data = 'var INI=-1,PGCI=-1,PGW=' + PGW + ';var PGT=' + JSON.stringify(PGT) + ';var PGT_M=pgTMdef();var PG=' + JSON.stringify({ corte: PG.corte, semanas: PG.semanas, distritos: PG.distritos, motosL: PG.motosL, vig: PG.vig, motos: PG.motos, auxR: PG.auxR }).replace(/</g, '\\u003c') + ';';
   var app = 'function $(id){return document.getElementById(id)}' +
     'function inDraw(){var v=$("inview");v.innerHTML=INI===-2?pgMotos():INI<0?pgResumen():pgRender(pgCur());' +

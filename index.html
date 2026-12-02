@@ -545,7 +545,7 @@ function leerPago(wb) {
   var det = [];
   for (i = h + 1; i < A.length; i++) { var r = A[i]; if (!r || !r[iu]) continue;
     var x = { u: String(r[iu]).trim(), suc: String(r[is] || ''), nom: String(r[inn] || ''), tipo: String(r[it] || ''), ctr: String(r[ic] || ''), coord: ico >= 0 && r[ico] ? String(r[ico]) : '', metas: mc >= 0 ? [pN(r[mc]), pN(r[mc + 1]), pN(r[mc + 2])] : null, w: [] };
-    for (w = 0; w < sem.length; w++) x.w.push([pN(r[c.dias + w]), pN(r[c.ord + w]), pN(r[c.extra + w]), pN(r[c.base + w]), pN(r[c.adic + w]), pN(r[c.desc + w]), pN(r[c.tot + w]), pN(r[c.res + w]) + pN(r[c.man + w]) + pN(r[c.emp + w]), pN(r[c.man + w])]);
+    for (w = 0; w < sem.length; w++) x.w.push([pN(r[c.dias + w]), pN(r[c.ord + w]), pN(r[c.extra + w]), pN(r[c.base + w]), pN(r[c.adic + w]), pN(r[c.desc + w]), pN(r[c.tot + w]), pN(r[c.res + w]) + pN(r[c.man + w]) + pN(r[c.emp + w]), pN(r[c.man + w]), pN(r[c.res + w]), pN(r[c.emp + w])]);
     det.push(x); }
   var motos = {}, M = wb.Sheets['Motos'];
   if (M) { var B = XLSX.utils.sheet_to_json(M, { header: 1, raw: true }), mh = pRow(B, function (r) { return pCol(r, 'USUARIO FFM') >= 0; });

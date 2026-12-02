@@ -115,3 +115,10 @@ Descargas: "Descargar este contratista" (HTML) y "Descargar todos (.zip)" (JSZip
 - Validado con el archivo del 29-nov (versión de las 14:53), semana 47: $856,450, igual que Resultados General; motos $14,325 / 769 folios. Único caso de la regla en sem 44–47: MEGE3GDLT1445 (GES), que cobra $2,500 en lugar de $1,000. GPR difiere solo en activas y folios (el Excel cuenta una fila "Moto" con 15 folios).
 - 2026-12-01 (2): tabla de Resultados general compacta (sin scroll) y gráfica "Tendencia por semana" estilo DASHBOARD de Bonos General.xlsx: pilar = bono pagado por semana; líneas por métrica (activas, cobertura, folios, productividad, bono promedio, costo por folio), cada una en su franja con su escala; chips para prender/apagar y filtro por distrito. "Alcance promedio" del DASHBOARD no está replicado.
 - 2026-12-01 (3): botón "HTML completo (CFO)" en Preview de pago → `Pago_internas_CFO_<sem>.html` (un archivo, ~7.7 MB con sem 44–48): barra superior con Resumen / Motos / selector de distrito; incluye Resultados general, tendencia, todas las cuadrillas y drill downs. `pgExportCFO()` en interno.js; si se agregan funciones usadas por estas vistas, sumarlas a su lista `fns`.
+
+## Desglose por distrito para gerentes = solo folios (dic 2026)
+- "Folios de este distrito (gerente)" / "Folios de todos los distritos (.zip)" en Preview de pago ya NO llevan montos, logo ni la marca: `pgExport(c)` usa `pgFolData(c)` (datos saneados: días, res, man, emp, empF, ordM, ord, motoFol y folios; sin tot/metas/bonos/reglas) + `pgRenderF` / `pgTecF`. Los gerentes calculan sus montos.
+- Worker Detalle: semana trae además idx 9 = residenciales, idx 10 = empresariales con factor; emp crudo = round(empF / fe) (cuadra con OS totales en 3,641 de 3,641).
+- Motos: se muestra motoFol (hoja Motos) en lugar de ord, no se suman (son los mismos folios).
+- `pgFol` es compartido: la tarjeta de la derecha sale de `pgFolK` (bono, app/CFO) o `pgFolKF` (días, se inyecta como pgFolK en el export de gerentes). `window.PGF` cambia el botón de regreso a `pgTecF`.
+- El HTML del CFO sigue con montos y logo.
