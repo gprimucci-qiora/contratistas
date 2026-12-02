@@ -253,6 +253,7 @@ function pgCompute() {
         var R = Math.floor(a[7] + 1e-9), mA = rg.minMan != null && a[8] >= rg.minMan ? PG_MANT_ALTA : rg.metas[2];
         base = R < rg.metas[0] ? 0 : R >= mA ? rg.bonos[2] : R >= rg.metas[1] ? rg.bonos[1] : rg.bonos[0];
         if (mA !== rg.metas[2]) o.mant = true;
+        var nv = R < rg.metas[0] ? 0 : R >= mA ? 3 : R >= rg.metas[1] ? 2 : 1; o.niv = Math.max(o.niv == null ? -1 : o.niv, nv);
       }
       var sub = base + a[4], f = pgFactor(a[0], rg), d = -Math.round(sub * f);
       if (Math.abs((sub + d) - a[6]) > 0.5) { o.ajExcel = (o.ajExcel || 0) + a[6]; o.aj = true; }
@@ -391,12 +392,33 @@ function pgFile(c) { return 'Folios_' + slug(c.nombre) + '_' + pgTag() + '.html'
 function pgFolData(c) {
   var fe = (c.regla && c.regla.fe) || 1.5;
   var tecs = c.tecs.map(function (t) {
-    var w = t.w.map(function (o) { return { dias: o.dias, ord: o.ord, res: o.res, man: o.man, emp: Math.round(o.empF / fe), empF: o.empF, ordM: o.ordM, motoFol: o.motoFol }; });
+    var w = t.w.map(function (o) { return { dias: o.dias, ord: o.ord, res: o.res, man: o.man, emp: Math.round(o.empF / fe), empF: o.empF, ordM: o.ordM, motoFol: o.motoFol, niv: o.niv }; });
     var n = 0; w.forEach(function (o, j) { if (!PG.semanas[j].abierta) n += o.motoFol || o.ord; });
     return { nombre: t.nombre, u: t.u, tipo: t.tipo, coord: t.coord || '', w: w, n: n, f: t.f };
   });
   tecs.sort(function (a, b) { return b.n - a.n || titleName(a.nombre).localeCompare(titleName(b.nombre)); });
   return { nombre: c.nombre, dist: c.dist, regla: { fe: fe }, tecs: tecs };
+}
+// Resumen operativo por nivel de una semana (HTML de gerentes): cuadrillas, activas, folios y asistencia por nivel
+function pgResNiv(c, j) {
+  var S = PG.semanas[j], fe = c.regla.fe, F = [['Nivel 3', 3], ['Nivel 2', 2], ['Nivel 1', 1], ['No llegó', 0], ['Motos (destajo)', 'm'], ['Sin folios', 'z']];
+  var R = {}; F.forEach(function (f) { R[f[1]] = { n: 0, fol: 0, fac: 0, dias: 0 }; });
+  c.tecs.forEach(function (t) {
+    var o = t.w[j], moto = o.motoFol && !(o.res || o.man || o.emp), fol = moto ? o.motoFol : o.ord;
+    var k = !fol ? 'z' : moto ? 'm' : o.niv > 0 ? o.niv : 0, r = R[k];
+    r.n++; r.fol += fol; r.fac += moto ? o.motoFol : o.ordM; r.dias += o.dias || 0;
+  });
+  var T = { n: 0, fol: 0, fac: 0, dias: 0 }, act = 0, gan = R[1].n + R[2].n + R[3].n;
+  F.forEach(function (f) { var r = R[f[1]]; for (var k in T) T[k] += r[k]; if (f[1] !== 'z') act += r.n; });
+  var row = function (lbl, r, cls) {
+    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + lbl + '</td><td class="r"><b>' + r.n + '</b></td><td class="r">' + (T.n ? Math.round(r.n / T.n * 100) : 0) + '%</td><td class="r">' + r.fol.toLocaleString('en-US') + '</td><td class="r">' + Math.floor(r.fac + 1e-9).toLocaleString('en-US') + '</td><td class="r">' + (r.n && r.fol ? (r.fol / r.n).toFixed(1) : '—') + '</td><td class="r">' + (r.n && r.dias ? (r.dias / r.n).toFixed(1) : '—') + '</td></tr>';
+  };
+  var h = '<div class="blk"><div class="blk-h"><span class="t">Resumen operativo · Semana ' + S.n + '</span><span class="s">' + pgFecha(S.ini) + ' – ' + pgFecha(S.fin) + '</span></div>';
+  h += '<div class="meta pgrn"><span>Cuadrillas activas <b>' + act + ' de ' + T.n + '</b></span><span>Llegaron a meta <b>' + gan + '</b></span><span>No llegaron <b>' + R[0].n + '</b></span><span>Folios <b>' + T.fol.toLocaleString('en-US') + '</b></span><span>Folios con empresariales <b>' + Math.floor(T.fac + 1e-9).toLocaleString('en-US') + '</b></span></div>';
+  h += '<div class="tw2"><table class="rs pgrnt"><thead><tr><th>Nivel</th><th class="r">Cuadrillas</th><th class="r">% del total</th><th class="r">Folios totales</th><th class="r">Folios con empresariales</th><th class="r">Folios por cuadrilla</th><th class="r">Días por cuadrilla</th></tr></thead><tbody>';
+  F.forEach(function (f) { var r = R[f[1]]; if (r.n || typeof f[1] === 'number') h += row(f[1] === 'm' ? '<span class="pgnv">Motos (destajo)</span>' : f[1] === 'z' ? '<span class="pgnv">Sin folios</span>' : '<span class="pgnv n' + f[1] + '">' + f[0] + '</span>', r); });
+  h += '</tbody><tfoot>' + row('Total', T).replace(/^<tr>/, '<tr>') + '</tfoot></table></div></div>';
+  return h;
 }
 function pgRenderF(c) {
   var S = PG.semanas, fe = c.regla.fe, hasM = c.tecs.some(function (t) { return t.w.some(function (o) { return o.motoFol; }); });
@@ -404,49 +426,80 @@ function pgRenderF(c) {
   sT.forEach(function (v, j) { if (!S[j].abierta) tot += v; });
   var h = '<div class="pg wide"><div class="pg-h"><div class="ey">Cuadrillas internas · Folios por semana · ' + pgSemTxt() + '</div><h1>' + esc(c.nombre) + '</h1>';
   h += '<div class="meta"><span>Distrito <b>' + c.dist + '</b></span><span><b>' + c.tecs.length + '</b> cuadrillas</span><span>Folios: <b>' + tot.toLocaleString('en-US') + '</b></span><span>Datos al <b>' + pgFecha(PG.corte) + '</b></span></div></div>';
-  h += '<div class="blk"><div class="blk-h"><span class="t">Folios por semana</span><span class="s">todas las cuadrillas del distrito</span></div><div class="pgcards">';
-  S.forEach(function (s, j) { h += '<div class="ac' + (s.abierta ? ' pgop' : '') + '"><div class="g">' + sT[j].toLocaleString('en-US') + '</div><b>Semana ' + s.n + '</b><span>' + pgFecha(s.ini) + ' – ' + pgFecha(s.fin) + (s.abierta ? ' · en curso' : '') + '</span></div>'; });
-  h += '</div></div>';
-  h += '<div class="blk"><div class="blk-h"><span class="t">Folios por cuadrilla</span><span class="s">Clic en el nombre para ver el desglose · clic en una semana para ver sus folios</span></div><div class="tw2"><table class="rs pgt"><thead><tr><th>Cuadrilla</th><th>Skill</th><th>Coordinador</th>' + pgTh() + '</tr></thead><tbody>';
+  S.forEach(function (s, j) { if (!s.abierta) h += pgResNiv(c, j); });
+  if (S.length > 1) {
+    h += '<div class="blk"><div class="blk-h"><span class="t">Folios por semana</span><span class="s">todas las cuadrillas del distrito</span></div><div class="pgcards">';
+    S.forEach(function (s, j) { h += '<div class="ac' + (s.abierta ? ' pgop' : '') + '"><div class="g">' + sT[j].toLocaleString('en-US') + '</div><b>Semana ' + s.n + '</b><span>' + pgFecha(s.ini) + ' – ' + pgFecha(s.fin) + (s.abierta ? ' · en curso' : '') + '</span></div>'; });
+    h += '</div></div>';
+  }
+  var abierta = S.some(function (s) { return s.abierta; });
+  h += '<div class="blk"><div class="blk-h"><span class="t">Folios por cuadrilla</span><span class="s">Clic en el nombre para ver el desglose · clic en una semana para ver sus folios</span></div><div class="tw2"><table class="rs pgt pgfx"><thead><tr><th rowspan="2">Cuadrilla</th><th rowspan="2">Skill</th><th rowspan="2">Coordinador</th>';
+  S.forEach(function (s) { h += '<th colspan="5" class="pgwk' + (s.abierta ? ' pgop' : '') + '">Sem ' + s.n + '<div class="pgsd">' + pgFecha(s.ini) + ' – ' + pgFecha(s.fin) + (s.abierta ? ' · en curso' : '') + '</div></th>'; });
+  h += '<th rowspan="2" class="r pgwk">Folios<br>totales</th><th rowspan="2" class="r">Folios con<br>empresariales</th></tr><tr>';
+  S.forEach(function (s) { var op = s.abierta ? ' pgop' : ''; h += '<th class="r pgwk' + op + '">Resid.</th><th class="r' + op + '">Mtto.</th><th class="r' + op + '">Empr.</th><th class="r' + op + '">Asist.</th><th class="' + op + '">Nivel</th>'; });
+  h += '</tr></thead><tbody>';
+  var G = { s: S.map(function () { return { res: 0, man: 0, emp: 0, moto: 0, dias: 0 }; }), tot: 0, fac: 0 };
   c.tecs.forEach(function (t, i) {
     h += '<tr><td class="nm"><a href="javascript:void 0" onclick="pgTecF(' + i + ')">' + esc(titleName(t.nombre)) + '</a><div class="pgsd">' + esc(t.u.join(' · ')) + '</div></td><td><span class="pgsk">' + esc(t.tipo || '—') + '</span></td><td class="pgco">' + (t.coord ? esc(titleName(t.coord)) : '—') + '</td>';
+    var tot = 0, fac = 0;
     t.w.forEach(function (o, j) {
-      var n = o.motoFol || o.ord, ck = t.f && t.f[j] && t.f[j].length;
-      var sub = o.motoFol ? (o.dias ? o.dias + ' días<br>' : '') + 'moto' : o.dias ? o.dias + ' días<br>R' + o.res + ' · M' + o.man + ' · E' + o.emp : 'no trabajó';
-      h += '<td class="r' + (S[j].abierta ? ' pgop' : '') + (ck ? ' pgck" onclick="pgFol(' + i + ',' + j + ')" title="Ver folios de la semana' : '') + '">' + (n ? '<b>' + n + '</b>' : '—') + '<div class="pgsd">' + sub + '</div></td>';
+      var ck = t.f && t.f[j] && t.f[j].length, op = S[j].abierta ? ' pgop' : '', g = G.s[j];
+      var at = ck ? ' pgck" onclick="pgFol(' + i + ',' + j + ')" title="Ver folios de la semana' : '';
+      var v = function (n) { return n ? n : '—'; };
+      if (o.motoFol && !(o.res || o.man || o.emp)) {
+        h += '<td colspan="3" class="r pgwk' + op + at + '"><b>' + o.motoFol + '</b> <span class="pgsd" style="display:inline">moto</span></td>';
+        g.moto += o.motoFol;
+      } else {
+        h += '<td class="r pgwk' + op + at + '">' + v(o.res) + '</td><td class="r' + op + at + '">' + v(o.man) + '</td><td class="r' + op + at + '">' + v(o.emp) + '</td>';
+        g.res += o.res; g.man += o.man; g.emp += o.emp;
+      }
+      h += '<td class="r pgas' + op + at + '">' + v(o.dias) + '</td><td class="' + op + at + '">' + pgNiv(o) + '</td>';
+      g.dias += o.dias || 0;
+      if (!S[j].abierta) { tot += o.motoFol || o.ord; fac += o.motoFol || o.ordM; }
     });
-    h += '</tr>';
+    fac = Math.floor(fac + 1e-9);
+    G.tot += tot; G.fac += fac;
+    h += '<td class="r pgwk"><b>' + tot.toLocaleString('en-US') + '</b></td><td class="r"><b>' + fac.toLocaleString('en-US') + '</b></td></tr>';
   });
-  h += '</tbody><tfoot><tr><td colspan="3">Total</td>' + sT.map(function (v, j) { return '<td class="r' + (S[j].abierta ? ' pgop' : '') + '">' + v.toLocaleString('en-US') + '</td>'; }).join('') + '</tr></tfoot></table></div></div>';
-  h += '<div class="foot">R = residenciales · M = mantenimiento · E = empresariales. Para la meta = residenciales + mantenimiento + empresariales × ' + fe + '.' + (hasM ? ' En motos se muestran los folios a pagar de la semana.' : '') + ' Conteo de folios con datos al ' + pgFecha(PG.corte) + (S.some(function (s) { return s.abierta; }) ? '; la semana en curso todavía no cierra' : '') + '. Documento informativo.</div></div>';
+  h += '</tbody><tfoot><tr><td colspan="3">Total' + (abierta ? ' <span class="pgsd" style="display:inline">(totales sin semana en curso)</span>' : '') + '</td>';
+  G.s.forEach(function (g, j) {
+    var op = S[j].abierta ? ' pgop' : '';
+    h += '<td class="r pgwk' + op + '">' + (g.res + g.moto).toLocaleString('en-US') + '</td><td class="r' + op + '">' + g.man.toLocaleString('en-US') + '</td><td class="r' + op + '">' + g.emp.toLocaleString('en-US') + '</td><td class="r pgas' + op + '">' + g.dias.toLocaleString('en-US') + '</td><td class="' + op + '"></td>';
+  });
+  h += '<td class="r pgwk">' + G.tot.toLocaleString('en-US') + '</td><td class="r">' + G.fac.toLocaleString('en-US') + '</td></tr></tfoot></table></div></div>';
+  h += '</div>';
   return h;
+}
+function pgNiv(o) {
+  if (o.motoFol && !(o.res || o.man || o.emp)) return '<span class="pgnv">Destajo</span>';
+  if (o.niv == null || o.niv < 0) return o.dias ? '—' : '';
+  return o.niv ? '<span class="pgnv n' + o.niv + '">Nivel ' + o.niv + '</span>' : '<span class="pgnv n0">No llegó</span>';
 }
 function pgTecF(i) {
   var c = pgCur(), t = c.tecs[i], S = PG.semanas, fe = c.regla.fe, hasM = t.w.some(function (o) { return o.motoFol; }), hasD = t.w.some(function (o) { return o.ord; });
   var h = '<div class="mh"><div><div class="t">' + esc(titleName(t.nombre)) + '</div><div class="st">' + esc(t.u.join(' · ')) + ' · ' + esc(c.nombre) + (t.tipo ? ' · ' + esc(t.tipo) : '') + (t.coord ? ' · Coord. ' + esc(titleName(t.coord)) : '') + '</div></div><button class="x" onclick="closeMo()">✕</button></div><div class="mb">';
-  h += '<div class="tw2"><table class="rs"><thead><tr><th>Semana</th><th class="r">Días</th>' + (hasD ? '<th class="r">Resid.</th><th class="r">Mant.</th><th class="r">Empr.</th><th class="r">Empr. ×' + fe + '</th><th class="r">Para la meta</th><th class="r">Totales</th>' : '') + (hasM ? '<th class="r">Moto</th>' : '') + '</tr></thead><tbody>';
+  h += '<div class="tw2"><table class="rs"><thead><tr><th>Semana</th><th class="r">Días</th>' + (hasD ? '<th class="r">Resid.</th><th class="r">Mant.</th><th class="r">Empr.</th><th class="r">Empr. ×' + fe + '</th><th class="r">Para la meta</th><th class="r">Totales</th>' : '') + (hasM ? '<th class="r">Moto</th>' : '') + '<th>Nivel</th></tr></thead><tbody>';
   var T = { dias: 0, res: 0, man: 0, emp: 0, empF: 0, ordM: 0, ord: 0, motoFol: 0 };
   t.w.forEach(function (o, j) {
     var ck = t.f && t.f[j] && t.f[j].length;
     if (!S[j].abierta) for (var k in T) T[k] += o[k];
     h += '<tr class="' + (S[j].abierta ? 'pgop' : '') + (ck ? ' pgck" onclick="pgFol(' + i + ',' + j + ')' : '') + '"><td>' + (ck ? '<a href="javascript:void 0">Sem ' + S[j].n + ' ›</a>' : 'Sem ' + S[j].n) + '<div class="pgsd">' + pgFecha(S[j].ini) + ' – ' + pgFecha(S[j].fin) + (S[j].abierta ? ' · en curso' : '') + '</div></td><td class="r">' + (o.dias || '—') + '</td>' +
       (hasD ? '<td class="r">' + o.res + '</td><td class="r">' + o.man + '</td><td class="r">' + o.emp + '</td><td class="r">' + pgOrd(o.empF) + '</td><td class="r">' + pgOrd(o.ordM) + '</td><td class="r"><b>' + o.ord + '</b></td>' : '') +
-      (hasM ? '<td class="r"><b>' + (o.motoFol || '—') + '</b></td>' : '') + '</tr>';
+      (hasM ? '<td class="r"><b>' + (o.motoFol || '—') + '</b></td>' : '') + '<td>' + pgNiv(o) + '</td></tr>';
   });
-  h += '</tbody><tfoot><tr><td>Total' + (S.some(function (s) { return s.abierta; }) ? ' (sin semana en curso)' : '') + '</td><td class="r">' + T.dias + '</td>' + (hasD ? '<td class="r">' + T.res + '</td><td class="r">' + T.man + '</td><td class="r">' + T.emp + '</td><td class="r">' + pgOrd(T.empF) + '</td><td class="r">' + pgOrd(T.ordM) + '</td><td class="r">' + T.ord + '</td>' : '') + (hasM ? '<td class="r">' + T.motoFol + '</td>' : '') + '</tr></tfoot></table></div>';
+  h += '</tbody><tfoot><tr><td>Total' + (S.some(function (s) { return s.abierta; }) ? ' (sin semana en curso)' : '') + '</td><td class="r">' + T.dias + '</td>' + (hasD ? '<td class="r">' + T.res + '</td><td class="r">' + T.man + '</td><td class="r">' + T.emp + '</td><td class="r">' + pgOrd(T.empF) + '</td><td class="r">' + pgOrd(T.ordM) + '</td><td class="r">' + T.ord + '</td>' : '') + (hasM ? '<td class="r">' + T.motoFol + '</td>' : '') + '<td></td></tr></tfoot></table></div>';
   h += '<div class="how">Clic en una semana para ver sus folios día por día.' + (hasM ? ' Moto = folios a pagar de la hoja de motos (son los mismos folios de residenciales/mantenimiento).' : '') + (hasD ? ' Para la meta = residenciales + mantenimiento + empresariales × ' + fe + '.' : '') + '</div></div>';
   openMo(h);
 }
 function pgExport(c) {
   var css = document.querySelector('style').textContent;
-  var fns = [esc, titleName, pgFecha, pgOrd, pgCls, pgFol, pgCur, pgSemTxt, pgTh, pgRenderF, pgTecF, openMo, closeMo].map(function (f) { return f.toString(); }).join('\n') + '\n' + pgFolKF.toString().replace('pgFolKF', 'pgFolK');
+  var fns = [esc, titleName, pgFecha, pgOrd, pgCls, pgFol, pgCur, pgSemTxt, pgTh, pgRenderF, pgResNiv, pgTecF, pgNiv, openMo, closeMo].map(function (f) { return f.toString(); }).join('\n') + '\n' + pgFolKF.toString().replace('pgFolKF', 'pgFolK');
   var data = 'var INI=0;window.PGF=1;var PG=' + JSON.stringify({ corte: PG.corte, semanas: PG.semanas, distritos: [pgFolData(c)] }).replace(/</g, '\\u003c') + ';';
   var js = data + '\n' + fns + '\nfunction $(id){return document.getElementById(id)}\n' +
     'document.getElementById("mo").onclick=function(e){if(e.target.id==="mo")closeMo()};document.addEventListener("keydown",function(e){if(e.key==="Escape")closeMo()});document.getElementById("inview").innerHTML=pgRenderF(pgCur());';
   return '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>Folios cuadrillas internas ' + esc(c.nombre) + '</title><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">' +
     '<style>' + css + '.xbar{background:#fff;border-bottom:1px solid var(--g2)}.xbar div{max-width:1120px;margin:0 auto;padding:12px 48px;display:flex;justify-content:flex-end;align-items:center}.xbar button{border:none;background:var(--ink);color:#fff;border-radius:10px;padding:9px 14px;font-weight:700}@media print{.xbar{display:none}}</style></head><body>' +
-    '<div class="xbar"><div><button onclick="window.print()">Imprimir / PDF</button></div></div>' +
     '<div id="inview"></div><div class="mo" id="mo"><div class="mc" id="mc"></div></div><script>' + js + '<\/script></body></' + 'html>';
 }
 function inMode(m) {
@@ -532,7 +585,7 @@ function pgFol(i, j) {
       h += '</div>';
     });
   } else h += '<div class="note a">No hay folios de esta cuadrilla en esta semana.</div>';
-  h += '<div class="how">Folios con fecha de término en la semana (hoja Cierre Iguala). Si falta un folio o hay uno que no es de esta cuadrilla, avísanos.</div></div>';
+  h += (window.PGF ? '' : '<div class="how">Folios con fecha de término en la semana (hoja Cierre Iguala). Si falta un folio o hay uno que no es de esta cuadrilla, avísanos.</div>') + '</div>';
   openMo(h);
   var mo = document.getElementById('mo');
   Array.prototype.forEach.call(mo.querySelectorAll('.pfd[href]'), function (a) { a.onclick = function (e) { e.preventDefault(); var el = document.getElementById(a.getAttribute('href').slice(1)); if (el) mo.scrollTo({ top: el.offsetTop - 70, behavior: 'smooth' }); }; });

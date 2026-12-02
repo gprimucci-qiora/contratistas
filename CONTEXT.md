@@ -122,3 +122,7 @@ Descargas: "Descargar este contratista" (HTML) y "Descargar todos (.zip)" (JSZip
 - Motos: se muestra motoFol (hoja Motos) en lugar de ord, no se suman (son los mismos folios).
 - `pgFol` es compartido: la tarjeta de la derecha sale de `pgFolK` (bono, app/CFO) o `pgFolKF` (días, se inyecta como pgFolK en el export de gerentes). `window.PGF` cambia el botón de regreso a `pgTecF`.
 - El HTML del CFO sigue con montos y logo.
+- 2026-12-01 (4): tabla por cuadrilla con columnas por semana (Resid. · Mtto. · Empr. · Asist. · Nivel) y al final Folios totales y Folios con empresariales (res + man + emp × factor, redondeado hacia abajo). Sin nota al pie, sin botón de imprimir y sin la nota del drill down.
+- Nivel por semana (`o.niv`, mismo cálculo que el bono base, con la regla de mantenimiento): No llegó / Nivel 1 (base) / 2 (media) / 3 (alta); motos = Destajo. No considera faltas (≤4 días = 100 % de descuento): pendiente si se marca "sin pago por faltas".
+- Arriba, "Resumen operativo · Semana N" (`pgResNiv`) por semana cerrada: activas, llegaron / no llegaron, folios, y tabla por nivel (cuadrillas, %, folios, folios con empresariales, folios y días por cuadrilla).
+- En el Excel, varias cuadrillas traen Coordinador = 0 en Detalle de servicios (CBA, VRZ, PUE); se muestran con "—".
