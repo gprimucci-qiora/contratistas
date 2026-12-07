@@ -130,5 +130,5 @@ Descargas: "Descargar este contratista" (HTML) y "Descargar todos (.zip)" (JSZip
 - En el Excel, varias cuadrillas traen Coordinador = 0 en Detalle de servicios (CBA, VRZ, PUE); se muestran con "—".
 
 ### 2026-12-07 · Cuadre con Resultados General del 29-nov (sem 48)
-- La hoja Motos cambió de formato: ya no trae "Monto a pagar"; ahora trae Folios a pagar · Asistencias · Subtotal · Descuentos · Subtotal. El lector usa "Monto a pagar" y, si no está, el **primer Subtotal** (antes de descuentos); el descuento lo sigue aplicando la herramienta. Sem 48: subtotal 11,830, final Excel 11,365.
+- La hoja Motos (desde 29-nov) trae Folios a pagar · Asistencias · Subtotal · Descuentos · Monto a pagar, y el Excel ya aplica el descuento por faltas (validado: 0 diferencias vs la regla en sem 44–48). Con columna Descuentos el lector toma Subtotal como monto y asistencias/descuento tal cual del Excel; sin ella (archivos viejos), Monto a pagar + descuento por regla. El KPI Motos de Resultados general es neto de descuentos (sem 48: $11,365).
 - Una cuadrilla es moto solo si su tipo dice Moto **y** está en la hoja Motos. Caso: MEGE3GDLT2331 (GPR) trae tipo "Moto  " en Detalle, no está en Motos, y el Excel le paga bono por OS ($2,600, 26 folios); ahora la herramienta hace lo mismo.

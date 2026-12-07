@@ -267,7 +267,8 @@ function pgCompute() {
     var sc = m._d || tt.sucursal || '', row = { u: u, nombre: String(m._n || tt.nombre || u).replace(/\s+/g, ' ').trim(), suc: sc, dist: sc ? inDist(sc).n : '—', tipo: m._t || '', int: isInt(u), w: [] };
     sem.forEach(function (s, j) {
       var v = m[s.n] || [0, 0], dd = {}; F.forEach(function (f) { if (f[0] >= s.ini && f[0] <= s.fin) dd[f[0]] = 1; });
-      var dias = Object.keys(dd).length, d = v[1] ? -Math.round(v[1] * pgFactor(dias, rg)) : 0;
+      // Hoja Motos con columna Descuentos (desde 29-nov): asistencias y descuento tal cual el Excel (ya aplica la regla); antes, por regla con días con folios
+      var dias = v[2] != null ? v[2] : Object.keys(dd).length, d = v[3] != null ? v[3] : v[1] ? -Math.round(v[1] * pgFactor(dias, rg)) : 0;
       row.w.push({ fol: v[0], monto: v[1], dias: dias, desc: d });
     });
     if (row.w.some(function (x) { return x.fol || x.monto; })) motosL.push(row);
@@ -669,7 +670,7 @@ function pgPct(n) { return Math.round(n * 100) + '%'; }
 function pgGeneral() {
   var S = PG.semanas, j = pgWk(), s = S[j], L = PG.distritos, T = { act: 0, cob: 0, pag: 0, fol: 0 };
   var R = L.map(function (c, i) { var r = c.gen[j]; T.act += r.act; T.cob += r.cob; T.pag += r.pag; T.fol += r.fol; return { i: i, c: c, r: r }; }).filter(function (x) { return x.r.act; });
-  var mT = 0, mF = 0, mN = 0; (PG.motosL || []).forEach(function (m) { var x = m.w[j]; if (x.fol) mN++; mT += x.monto; mF += x.fol; });
+  var mT = 0, mF = 0, mN = 0; (PG.motosL || []).forEach(function (m) { var x = m.w[j]; if (x.fol) mN++; mT += x.monto + x.desc; mF += x.fol; });
   var auxT = 0; L.forEach(function (c) { c.aux.forEach(function (a) { auxT += a.m[j]; }); });
   function kpi(c) { var r = c.r; return { cobz: r.act ? r.cob / r.act : 0, prod: r.act ? r.fol / r.act / 6 : 0, prom: r.cob ? r.pag / r.cob : 0, cpf: r.fol ? r.pag / r.fol : 0 }; }
   var KT = kpi({ r: T });
