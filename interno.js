@@ -398,7 +398,7 @@ function pgTramo(f) {
 function pgFolData(c) {
   var fe = (c.regla && c.regla.fe) || 1.5;
   var tecs = c.tecs.map(function (t) {
-    var w = t.w.map(function (o) { return { dias: o.dias, ord: o.ord, res: o.res, man: o.man, emp: Math.round(o.empF / fe), empF: o.empF, ordM: o.ordM, motoFol: o.motoFol, niv: o.niv, mt: o.motoFol ? pgTramo(o.motoFol) : null }; });
+    var w = t.w.map(function (o) { return { dias: o.dias, ord: o.ord, res: o.res, man: o.man, emp: Math.round(o.empF / fe), empF: o.empF, ordM: o.ordM, motoFol: o.motoFol, niv: o.niv, esM: !!o.esMoto || !!(o.motoFol && !(o.res || o.man || o.emp)), mt: o.esMoto || o.motoFol ? pgTramo(o.motoFol || o.ord) : null }; });
     var n = 0; w.forEach(function (o, j) { if (!PG.semanas[j].abierta) n += o.motoFol || o.ord; });
     return { nombre: t.nombre, u: t.u, tipo: t.tipo, coord: t.coord || '', w: w, n: n, f: t.f };
   });
@@ -410,11 +410,11 @@ function pgResNiv(c, j) {
   var S = PG.semanas[j], fe = c.regla.fe, F = [['Nivel 3', 3], ['Nivel 2', 2], ['Nivel 1', 1], ['No llegó', 0], ['Motos (destajo)', 'm'], ['Sin folios', 'z']];
   var R = {}; F.forEach(function (f) { R[f[1]] = { n: 0, fol: 0, fac: 0, dias: 0 }; });
   c.tecs.forEach(function (t) {
-    var o = t.w[j], moto = o.motoFol && !(o.res || o.man || o.emp), fol = moto ? o.motoFol : o.ord;
+    var o = t.w[j], moto = o.esM, fol = moto ? o.motoFol || o.ord : o.ord;
     var k = !fol ? 'z' : moto ? (o.mt == null ? 'm' : 'm' + o.mt) : o.niv > 0 ? o.niv : 0;
     if (!R[k]) { R[k] = { n: 0, fol: 0, fac: 0, dias: 0 }; F.splice(F.length - 1, 0, ['Motos · ' + (o.mt ? 'Tramo ' + o.mt : 'No llegó'), k]); }
     var r = R[k];
-    r.n++; r.fol += fol; r.fac += moto ? o.motoFol : o.ordM; r.dias += o.dias || 0;
+    r.n++; r.fol += fol; r.fac += moto ? fol : o.ordM; r.dias += o.dias || 0;
   });
   var T = { n: 0, fol: 0, fac: 0, dias: 0 }, act = 0, gan = R[1].n + R[2].n + R[3].n;
   F.forEach(function (f) { var r = R[f[1]]; for (var k in T) T[k] += r[k]; if (f[1] !== 'z') act += r.n; });
@@ -459,7 +459,7 @@ function pgRenderF(c) {
   });
   var sv = function (x) {
     var k = PGS.k; if (k === 'ap') return x.ap; if (k === 'sk') return x.t.tipo || ''; if (k === 'co') return x.t.coord ? titleName(x.t.coord) : '~'; if (k === 'tot' || k === 'fac') return x[k];
-    var p = k.split(':'), o = x.t.w[+p[0]], m = o.motoFol && !(o.res || o.man || o.emp);
+    var p = k.split(':'), o = x.t.w[+p[0]], m = o.esM;
     if (p[1] === 'niv') return m ? (o.mt == null ? -0.5 : o.mt) : (o.niv == null ? -1 : o.niv);
     if (p[1] === 'res' && m) return o.motoFol; return o[p[1]] || 0;
   };
@@ -497,7 +497,7 @@ function pgRenderF(c) {
   return h;
 }
 function pgNiv(o) {
-  if (o.motoFol && !(o.res || o.man || o.emp)) return o.mt == null ? '<span class="pgnv">Destajo</span>' : o.mt ? '<span class="pgnv n' + Math.min(o.mt, 3) + '">Tramo ' + o.mt + '</span>' : '<span class="pgnv n0">No llegó</span>';
+  if (o.esM) return o.mt == null ? '<span class="pgnv">Destajo</span>' : o.mt ? '<span class="pgnv n' + Math.min(o.mt, 3) + '">Tramo ' + o.mt + '</span>' : '<span class="pgnv n0">No llegó</span>';
   if (o.niv == null || o.niv < 0) return o.dias ? '—' : '';
   return o.niv ? '<span class="pgnv n' + o.niv + '">Nivel ' + o.niv + '</span>' : '<span class="pgnv n0">No llegó</span>';
 }
