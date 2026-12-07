@@ -389,10 +389,16 @@ function pgTec(i) {
 function pgTag() { var S = PG.semanas.filter(function (s) { return !s.abierta; }); return 'sem' + (S.length ? S[0].n + (S.length > 1 ? '-' + S[S.length - 1].n : '') : ''); }
 function pgFile(c) { return 'Folios_' + slug(c.nombre) + '_' + pgTag() + '.html'; }
 // Desglose por distrito para gerentes: solo folios, sin montos, sin logo ni marca (los montos los calcula cada gerente)
+// Tramo de pago de motos que alcanza la semana: 0 = no llegó (tramo sin pago), 1..n = tramos con pago en orden
+function pgTramo(f) {
+  var T = PG.motos && PG.motos.tramos || [], n = 0, r = null;
+  T.forEach(function (t, i) { if (t[2]) n++; if (f >= t[0] && (i === T.length - 1 || t[1] == null || f <= t[1])) r = t[2] ? n : 0; });
+  return r;
+}
 function pgFolData(c) {
   var fe = (c.regla && c.regla.fe) || 1.5;
   var tecs = c.tecs.map(function (t) {
-    var w = t.w.map(function (o) { return { dias: o.dias, ord: o.ord, res: o.res, man: o.man, emp: Math.round(o.empF / fe), empF: o.empF, ordM: o.ordM, motoFol: o.motoFol, niv: o.niv }; });
+    var w = t.w.map(function (o) { return { dias: o.dias, ord: o.ord, res: o.res, man: o.man, emp: Math.round(o.empF / fe), empF: o.empF, ordM: o.ordM, motoFol: o.motoFol, niv: o.niv, mt: o.motoFol ? pgTramo(o.motoFol) : null }; });
     var n = 0; w.forEach(function (o, j) { if (!PG.semanas[j].abierta) n += o.motoFol || o.ord; });
     return { nombre: t.nombre, u: t.u, tipo: t.tipo, coord: t.coord || '', w: w, n: n, f: t.f };
   });
@@ -405,7 +411,9 @@ function pgResNiv(c, j) {
   var R = {}; F.forEach(function (f) { R[f[1]] = { n: 0, fol: 0, fac: 0, dias: 0 }; });
   c.tecs.forEach(function (t) {
     var o = t.w[j], moto = o.motoFol && !(o.res || o.man || o.emp), fol = moto ? o.motoFol : o.ord;
-    var k = !fol ? 'z' : moto ? 'm' : o.niv > 0 ? o.niv : 0, r = R[k];
+    var k = !fol ? 'z' : moto ? (o.mt == null ? 'm' : 'm' + o.mt) : o.niv > 0 ? o.niv : 0;
+    if (!R[k]) { R[k] = { n: 0, fol: 0, fac: 0, dias: 0 }; F.splice(F.length - 1, 0, ['Motos · ' + (o.mt ? 'Tramo ' + o.mt : 'No llegó'), k]); }
+    var r = R[k];
     r.n++; r.fol += fol; r.fac += moto ? o.motoFol : o.ordM; r.dias += o.dias || 0;
   });
   var T = { n: 0, fol: 0, fac: 0, dias: 0 }, act = 0, gan = R[1].n + R[2].n + R[3].n;
@@ -416,10 +424,16 @@ function pgResNiv(c, j) {
   var h = '<div class="blk"><div class="blk-h"><span class="t">Resumen operativo · Semana ' + S.n + '</span><span class="s">' + pgFecha(S.ini) + ' – ' + pgFecha(S.fin) + '</span></div>';
   h += '<div class="meta pgrn"><span>Cuadrillas activas <b>' + act + ' de ' + T.n + '</b></span><span>Llegaron a meta <b>' + gan + '</b></span><span>No llegaron <b>' + R[0].n + '</b></span><span>Folios <b>' + T.fol.toLocaleString('en-US') + '</b></span><span>Folios con empresariales <b>' + Math.floor(T.fac + 1e-9).toLocaleString('en-US') + '</b></span></div>';
   h += '<div class="tw2"><table class="rs pgrnt"><thead><tr><th>Nivel</th><th class="r">Cuadrillas</th><th class="r">% del total</th><th class="r">Folios totales</th><th class="r">Folios con empresariales</th><th class="r">Folios por cuadrilla</th><th class="r">Días por cuadrilla</th></tr></thead><tbody>';
-  F.forEach(function (f) { var r = R[f[1]]; if (r.n || typeof f[1] === 'number') h += row(f[1] === 'm' ? '<span class="pgnv">Motos (destajo)</span>' : f[1] === 'z' ? '<span class="pgnv">Sin folios</span>' : '<span class="pgnv n' + f[1] + '">' + f[0] + '</span>', r); });
+  F.sort(function (a, b) { var o = function (k) { return typeof k === 'number' ? 0 : k === 'z' ? 2 : 1; }; return o(a[1]) - o(b[1]) || (o(a[1]) === 1 ? (+String(a[1]).slice(1) || 0) - (+String(b[1]).slice(1) || 0) : 0); });
+  F.forEach(function (f) { var r = R[f[1]], k = String(f[1]), cl = k === 'z' || k === 'm' ? '' : k[0] === 'm' ? ' n' + Math.min(+k.slice(1), 3) : ' n' + k; if (r.n || typeof f[1] === 'number') h += row('<span class="pgnv' + cl + '">' + f[0] + '</span>', r); });
   h += '</tbody><tfoot>' + row('Total', T).replace(/^<tr>/, '<tr>') + '</tfoot></table></div></div>';
   return h;
 }
+// Orden de la tabla de gerentes: clic en un encabezado; por default apellidos (dos últimas palabras del nombre) A→Z
+var PGS = { k: 'ap', d: 1 };
+function pgApe(n) { var w = titleName(n).split(' '); return (w.length > 2 ? w.slice(-2).join(' ') + ' ' + w.slice(0, -2).join(' ') : w.slice(-1).concat(w.slice(0, -1)).join(' ')); }
+function pgSortF(k) { PGS = PGS.k === k ? { k: k, d: -PGS.d } : { k: k, d: /^(ap|sk|co)$/.test(k) ? 1 : -1 }; var y = window.scrollY; document.getElementById('inview').innerHTML = pgRenderF(pgCur()); window.scrollTo(0, y); }
+function pgSth(k, txt, cls, extra) { var on = PGS.k === k; return '<th class="pgso' + (cls ? ' ' + cls : '') + (on ? ' on' : '') + '"' + (extra || '') + ' onclick="pgSortF(\'' + k + '\')" title="Ordenar">' + txt + (on ? (PGS.d > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }
 function pgRenderF(c) {
   var S = PG.semanas, fe = c.regla.fe, hasM = c.tecs.some(function (t) { return t.w.some(function (o) { return o.motoFol; }); });
   var sT = S.map(function (s, j) { var v = 0; c.tecs.forEach(function (t) { v += t.w[j].motoFol || t.w[j].ord; }); return v; }), tot = 0;
@@ -433,13 +447,25 @@ function pgRenderF(c) {
     h += '</div></div>';
   }
   var abierta = S.some(function (s) { return s.abierta; });
-  h += '<div class="blk"><div class="blk-h"><span class="t">Folios por cuadrilla</span><span class="s">Clic en el nombre para ver el desglose · clic en una semana para ver sus folios</span></div><div class="tw2"><table class="rs pgt pgfx"><thead><tr><th rowspan="2">Cuadrilla</th><th rowspan="2">Skill</th><th rowspan="2">Coordinador</th>';
+  h += '<div class="blk"><div class="blk-h"><span class="t">Folios por cuadrilla</span><span class="s">Clic en el nombre para ver el desglose · clic en una semana para ver sus folios</span></div><div class="tw2"><table class="rs pgt pgfx"><thead><tr>' + pgSth('ap', 'Cuadrilla', '', ' rowspan="2"') + pgSth('sk', 'Skill', '', ' rowspan="2"') + pgSth('co', 'Coordinador', '', ' rowspan="2"');
   S.forEach(function (s) { h += '<th colspan="5" class="pgwk' + (s.abierta ? ' pgop' : '') + '">Sem ' + s.n + '<div class="pgsd">' + pgFecha(s.ini) + ' – ' + pgFecha(s.fin) + (s.abierta ? ' · en curso' : '') + '</div></th>'; });
-  h += '<th rowspan="2" class="r pgwk">Folios<br>totales</th><th rowspan="2" class="r">Folios con<br>empresariales</th></tr><tr>';
-  S.forEach(function (s) { var op = s.abierta ? ' pgop' : ''; h += '<th class="r pgwk' + op + '">Resid.</th><th class="r' + op + '">Mtto.</th><th class="r' + op + '">Empr.</th><th class="r' + op + '">Asist.</th><th class="' + op + '">Nivel</th>'; });
+  h += pgSth('tot', 'Folios<br>totales', 'r pgwk', ' rowspan="2"') + pgSth('fac', 'Folios con<br>empresariales', 'r', ' rowspan="2"') + '</tr><tr>';
+  S.forEach(function (s, j) { var op = s.abierta ? ' pgop' : ''; h += pgSth(j + ':res', 'Resid.', 'r pgwk' + op) + pgSth(j + ':man', 'Mtto.', 'r' + op) + pgSth(j + ':emp', 'Empr.', 'r' + op) + pgSth(j + ':dias', 'Asist.', 'r' + op) + pgSth(j + ':niv', 'Nivel', op); });
   h += '</tr></thead><tbody>';
   var G = { s: S.map(function () { return { res: 0, man: 0, emp: 0, moto: 0, dias: 0 }; }), tot: 0, fac: 0 };
-  c.tecs.forEach(function (t, i) {
+  var ord = c.tecs.map(function (t, i) {
+    var tot = 0, fac = 0; t.w.forEach(function (o, j) { if (!S[j].abierta) { tot += o.motoFol || o.ord; fac += o.motoFol || o.ordM; } });
+    return { t: t, i: i, tot: tot, fac: Math.floor(fac + 1e-9), ap: pgApe(t.nombre) };
+  });
+  var sv = function (x) {
+    var k = PGS.k; if (k === 'ap') return x.ap; if (k === 'sk') return x.t.tipo || ''; if (k === 'co') return x.t.coord ? titleName(x.t.coord) : '~'; if (k === 'tot' || k === 'fac') return x[k];
+    var p = k.split(':'), o = x.t.w[+p[0]], m = o.motoFol && !(o.res || o.man || o.emp);
+    if (p[1] === 'niv') return m ? (o.mt == null ? -0.5 : o.mt) : (o.niv == null ? -1 : o.niv);
+    if (p[1] === 'res' && m) return o.motoFol; return o[p[1]] || 0;
+  };
+  ord.sort(function (a, b) { var x = sv(a), y = sv(b), r = typeof x === 'string' ? x.localeCompare(y, 'es') : x - y; return r * PGS.d || a.ap.localeCompare(b.ap, 'es'); });
+  ord.forEach(function (x) {
+    var t = x.t, i = x.i;
     h += '<tr><td class="nm"><a href="javascript:void 0" onclick="pgTecF(' + i + ')">' + esc(titleName(t.nombre)) + '</a><div class="pgsd">' + esc(t.u.join(' · ')) + '</div></td><td><span class="pgsk">' + esc(t.tipo || '—') + '</span></td><td class="pgco">' + (t.coord ? esc(titleName(t.coord)) : '—') + '</td>';
     var tot = 0, fac = 0;
     t.w.forEach(function (o, j) {
@@ -471,7 +497,7 @@ function pgRenderF(c) {
   return h;
 }
 function pgNiv(o) {
-  if (o.motoFol && !(o.res || o.man || o.emp)) return '<span class="pgnv">Destajo</span>';
+  if (o.motoFol && !(o.res || o.man || o.emp)) return o.mt == null ? '<span class="pgnv">Destajo</span>' : o.mt ? '<span class="pgnv n' + Math.min(o.mt, 3) + '">Tramo ' + o.mt + '</span>' : '<span class="pgnv n0">No llegó</span>';
   if (o.niv == null || o.niv < 0) return o.dias ? '—' : '';
   return o.niv ? '<span class="pgnv n' + o.niv + '">Nivel ' + o.niv + '</span>' : '<span class="pgnv n0">No llegó</span>';
 }
@@ -493,8 +519,8 @@ function pgTecF(i) {
 }
 function pgExport(c) {
   var css = document.querySelector('style').textContent;
-  var fns = [esc, titleName, pgFecha, pgOrd, pgCls, pgFol, pgCur, pgSemTxt, pgTh, pgRenderF, pgResNiv, pgTecF, pgNiv, openMo, closeMo].map(function (f) { return f.toString(); }).join('\n') + '\n' + pgFolKF.toString().replace('pgFolKF', 'pgFolK');
-  var data = 'var INI=0;window.PGF=1;var PG=' + JSON.stringify({ corte: PG.corte, semanas: PG.semanas, distritos: [pgFolData(c)] }).replace(/</g, '\\u003c') + ';';
+  var fns = [esc, titleName, pgFecha, pgOrd, pgCls, pgFol, pgCur, pgSemTxt, pgTh, pgRenderF, pgResNiv, pgTecF, pgNiv, pgApe, pgSortF, pgSth, openMo, closeMo].map(function (f) { return f.toString(); }).join('\n') + '\n' + pgFolKF.toString().replace('pgFolKF', 'pgFolK');
+  var data = 'var INI=0;window.PGF=1;var PGS={k:"ap",d:1};var PG=' + JSON.stringify({ corte: PG.corte, semanas: PG.semanas, distritos: [pgFolData(c)] }).replace(/</g, '\\u003c') + ';';
   var js = data + '\n' + fns + '\nfunction $(id){return document.getElementById(id)}\n' +
     'document.getElementById("mo").onclick=function(e){if(e.target.id==="mo")closeMo()};document.addEventListener("keydown",function(e){if(e.key==="Escape")closeMo()});document.getElementById("inview").innerHTML=pgRenderF(pgCur());';
   return '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
