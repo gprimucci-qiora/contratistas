@@ -407,27 +407,40 @@ function pgFolData(c) {
 }
 // Resumen operativo por nivel de una semana (HTML de gerentes): cuadrillas, activas, folios y asistencia por nivel
 function pgResNiv(c, j) {
-  var S = PG.semanas[j], fe = c.regla.fe, F = [['Nivel 3', 3], ['Nivel 2', 2], ['Nivel 1', 1], ['No llegó', 0], ['Motos (destajo)', 'm'], ['Sin folios', 'z']];
-  var R = {}; F.forEach(function (f) { R[f[1]] = { n: 0, fol: 0, fac: 0, dias: 0 }; });
+  var S = PG.semanas[j], nv = function () { return { n: 0, fol: 0, fac: 0, dias: 0 }; };
+  // Cuadrillas (bono por meta) y motos (pago por folio) por separado; moto = cuadrilla con alguna semana de moto (igual que la tabla)
+  var R = { 3: nv(), 2: nv(), 1: nv(), 0: nv(), z: nv() }, M = { no: nv(), z: nv() }, mk = [];
   c.tecs.forEach(function (t) {
-    var o = t.w[j], moto = o.esM, fol = moto ? o.motoFol || o.ord : o.ord;
-    var k = !fol ? 'z' : moto ? (o.mt == null ? 'm' : 'm' + o.mt) : o.niv > 0 ? o.niv : 0;
-    if (!R[k]) { R[k] = { n: 0, fol: 0, fac: 0, dias: 0 }; F.splice(F.length - 1, 0, ['Motos · ' + (o.mt ? 'Precio ' + o.mt : 'No llegó'), k]); }
-    var r = R[k];
+    var o = t.w[j], moto = t.w.some(function (x) { return x.esM; }), fol = moto ? o.motoFol || o.ord : o.ord, r;
+    if (moto) { var k = !fol ? 'z' : o.mt ? o.mt : 'no'; if (!M[k]) { M[k] = nv(); mk.push(k); } r = M[k]; }
+    else r = R[!fol ? 'z' : o.niv > 0 ? o.niv : 0];
     r.n++; r.fol += fol; r.fac += moto ? fol : o.ordM; r.dias += o.dias || 0;
   });
-  var T = { n: 0, fol: 0, fac: 0, dias: 0 }, act = 0, gan = R[1].n + R[2].n + R[3].n;
-  F.forEach(function (f) { var r = R[f[1]]; for (var k in T) T[k] += r[k]; if (f[1] !== 'z') act += r.n; });
-  var row = function (lbl, r, cls) {
-    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + lbl + '</td><td class="r"><b>' + r.n + '</b></td><td class="r">' + (T.n ? Math.round(r.n / T.n * 100) : 0) + '%</td><td class="r">' + r.fol.toLocaleString('en-US') + '</td><td class="r">' + Math.floor(r.fac + 1e-9).toLocaleString('en-US') + '</td><td class="r">' + (r.n && r.fol ? (r.fol / r.n).toFixed(1) : '—') + '</td><td class="r">' + (r.n && r.dias ? (r.dias / r.n).toFixed(1) : '—') + '</td></tr>';
+  var sum = function (O) { var T = nv(); for (var k in O) for (var q in T) T[q] += O[k][q]; return T; };
+  var fmt = function (n) { return Math.floor(n + 1e-9).toLocaleString('en-US'); };
+  var row = function (lbl, r, T, fac) {
+    return '<tr><td>' + lbl + '</td><td class="r"><b>' + r.n + '</b></td><td class="r">' + (T.n ? Math.round(r.n / T.n * 100) : 0) + '%</td><td class="r">' + r.fol.toLocaleString('en-US') + '</td>' + (fac ? '<td class="r">' + fmt(r.fac) + '</td>' : '') + '<td class="r">' + (r.n && r.fol ? (r.fol / r.n).toFixed(1) : '—') + '</td><td class="r">' + (r.n && r.dias ? (r.dias / r.n).toFixed(1) : '—') + '</td></tr>';
   };
-  var h = '<div class="blk"><div class="blk-h"><span class="t">Resumen operativo · Semana ' + S.n + '</span><span class="s">' + pgFecha(S.ini) + ' – ' + pgFecha(S.fin) + '</span></div>';
-  h += '<div class="meta pgrn"><span>Cuadrillas activas <b>' + act + ' de ' + T.n + '</b></span><span>Llegaron a meta <b>' + gan + '</b></span><span>No llegaron <b>' + R[0].n + '</b></span><span>Folios <b>' + T.fol.toLocaleString('en-US') + '</b></span><span>Folios con empresariales <b>' + Math.floor(T.fac + 1e-9).toLocaleString('en-US') + '</b></span></div>';
-  h += '<div class="tw2"><table class="rs pgrnt"><thead><tr><th>Nivel</th><th class="r">Cuadrillas</th><th class="r">% del total</th><th class="r">Folios totales</th><th class="r">Folios con empresariales</th><th class="r">Folios por cuadrilla</th><th class="r">Días por cuadrilla</th></tr></thead><tbody>';
-  F.sort(function (a, b) { var o = function (k) { return typeof k === 'number' ? 0 : k === 'z' ? 2 : 1; }; return o(a[1]) - o(b[1]) || (o(a[1]) === 1 ? (+String(a[1]).slice(1) || 0) - (+String(b[1]).slice(1) || 0) : 0); });
-  F.forEach(function (f) { var r = R[f[1]], k = String(f[1]), cl = k === 'z' || k === 'm' ? '' : k[0] === 'm' ? ' n' + Math.min(+k.slice(1), 3) : ' n' + k; if (r.n || typeof f[1] === 'number') h += row('<span class="pgnv' + cl + '">' + f[0] + '</span>', r); });
-  h += '</tbody><tfoot>' + row('Total', T).replace(/^<tr>/, '<tr>') + '</tfoot></table></div></div>';
-  return h;
+  var pill = function (cl, txt) { return '<span class="pgnv' + cl + '">' + txt + '</span>'; };
+  var T = sum(R), h = '<div class="blk"><div class="blk-h"><span class="t">Resumen operativo · Semana ' + S.n + '</span><span class="s">' + pgFecha(S.ini) + ' – ' + pgFecha(S.fin) + '</span></div>';
+  if (T.n) {
+    h += '<div class="meta pgrn"><span>Cuadrillas activas <b>' + (T.n - R.z.n) + ' de ' + T.n + '</b></span><span>Llegaron a meta <b>' + (R[1].n + R[2].n + R[3].n) + '</b></span><span>No llegaron <b>' + R[0].n + '</b></span><span>Folios <b>' + T.fol.toLocaleString('en-US') + '</b></span><span>Folios con empresariales <b>' + fmt(T.fac) + '</b></span></div>';
+    h += '<div class="tw2"><table class="rs pgrnt"><thead><tr><th>Nivel</th><th class="r">Cuadrillas</th><th class="r">% del total</th><th class="r">Folios totales</th><th class="r">Folios con empresariales</th><th class="r">Folios por cuadrilla</th><th class="r">Días por cuadrilla</th></tr></thead><tbody>';
+    [3, 2, 1, 0].forEach(function (k) { h += row(pill(' n' + k, k ? 'Nivel ' + k : 'No llegó'), R[k], T, 1); });
+    if (R.z.n) h += row(pill('', 'Sin folios'), R.z, T, 1);
+    h += '</tbody><tfoot>' + row('Total', T, T, 1) + '</tfoot></table></div>';
+  }
+  var MT = sum(M);
+  if (MT.n) {
+    h += '<div class="pgrsub">Motos · pago por folio</div>';
+    h += '<div class="meta pgrn"><span>Motos activas <b>' + (MT.n - M.z.n) + ' de ' + MT.n + '</b></span><span>Con precio <b>' + (MT.n - M.z.n - M.no.n) + '</b></span><span>No llegaron <b>' + M.no.n + '</b></span><span>Folios <b>' + MT.fol.toLocaleString('en-US') + '</b></span></div>';
+    h += '<div class="tw2"><table class="rs pgrnt"><thead><tr><th>Precio</th><th class="r">Motos</th><th class="r">% del total</th><th class="r">Folios totales</th><th class="r">Folios por moto</th><th class="r">Días por moto</th></tr></thead><tbody>';
+    mk.sort(function (a, b) { return b - a; }).forEach(function (k) { h += row(pill(' n' + Math.min(k, 3), 'Precio ' + k), M[k], MT); });
+    h += row(pill(' n0', 'No llegó'), M.no, MT);
+    if (M.z.n) h += row(pill('', 'Sin folios'), M.z, MT);
+    h += '</tbody><tfoot>' + row('Total', MT, MT) + '</tfoot></table></div>';
+  }
+  return h + '</div>';
 }
 // Orden de la tabla de gerentes: clic en un encabezado; por default apellidos (dos últimas palabras del nombre) A→Z
 var PGS = { k: 'ap', d: 1 };
