@@ -242,7 +242,7 @@ function pgCompute() {
     if (!isInt(x.u, x.ctr)) return;
     var t = get(x.u, x.suc, x.nom, x.tipo); if (x.metas && x.metas[0]) t.metas = x.metas; if (x.coord && !t.coord) t.coord = String(x.coord).replace(/\s+/g, ' ').trim();
     // Motos y Moto Reco se pagan a destajo (hoja Motos): su bono por OS de Detalle no se paga (igual que Resultados).
-    var esMoto = /moto/i.test(x.tipo), rg = RG.suc[String(x.suc || '').trim()];
+    var esMoto = /moto/i.test(x.tipo) && !!(P.motos && P.motos[String(x.u).trim()]), rg = RG.suc[String(x.suc || '').trim()];
     idx.forEach(function (i, j) {
       var a = x.w[i], o = t.w[j]; o.dias += a[0]; o.ord += a[1]; o.ordM += a[7] || 0; o.res += a[9] || 0; o.man += a[8] || 0; o.empF += a[10] || 0;
       if (esMoto) { o.esMoto = true; return; }

@@ -128,3 +128,7 @@ Descargas: "Descargar este contratista" (HTML) y "Descargar todos (.zip)" (JSZip
 - Motos: en Nivel se muestra el **tramo** alcanzado de la hoja Motos (`pgTramo`; se muestra como "Precio 1..n" = tramos con pago; tramo sin pago = No llegó), sin el $ por folio. Las motos (tipo Moto/Moto Reco) van en su propia tabla "Motos · pago por folio" (folios, asistencia y precio por semana); en el resumen operativo salen como "Motos · Precio N".
 - Tabla ordenable (clic en encabezado, `PGS`/`pgSortF`); default apellidos A→Z (`pgApe`: dos últimas palabras del nombre). Texto A→Z, números de mayor a menor; segundo clic invierte.
 - En el Excel, varias cuadrillas traen Coordinador = 0 en Detalle de servicios (CBA, VRZ, PUE); se muestran con "—".
+
+### 2026-12-07 · Cuadre con Resultados General del 29-nov (sem 48)
+- La hoja Motos cambió de formato: ya no trae "Monto a pagar"; ahora trae Folios a pagar · Asistencias · Subtotal · Descuentos · Subtotal. El lector usa "Monto a pagar" y, si no está, el **primer Subtotal** (antes de descuentos); el descuento lo sigue aplicando la herramienta. Sem 48: subtotal 11,830, final Excel 11,365.
+- Una cuadrilla es moto solo si su tipo dice Moto **y** está en la hoja Motos. Caso: MEGE3GDLT2331 (GPR) trae tipo "Moto  " en Detalle, no está en Motos, y el Excel le paga bono por OS ($2,600, 26 folios); ahora la herramienta hace lo mismo.

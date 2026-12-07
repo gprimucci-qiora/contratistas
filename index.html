@@ -549,7 +549,7 @@ function leerPago(wb) {
     det.push(x); }
   var motos = {}, M = wb.Sheets['Motos'];
   if (M) { var B = XLSX.utils.sheet_to_json(M, { header: 1, raw: true }), mh = pRow(B, function (r) { return pCol(r, 'USUARIO FFM') >= 0; });
-    if (mh > 0) { var fc = pCol(B[mh - 1], 'FOLIOS A PAGAR'), pc = pCol(B[mh - 1], 'MONTO A PAGAR'), mu = pCol(B[mh], 'USUARIO FFM'), mn = pCol(B[mh], 'TECNICO'), md = pCol(B[mh], 'DISTRITO'), mt = pCol(B[mh], 'TIPO CUADRILLA');
+    if (mh > 0) { var fc = pCol(B[mh - 1], 'FOLIOS A PAGAR'), pc = pCol(B[mh - 1], 'MONTO A PAGAR') >= 0 ? pCol(B[mh - 1], 'MONTO A PAGAR') : pCol(B[mh - 1], 'SUBTOTAL'), mu = pCol(B[mh], 'USUARIO FFM'), mn = pCol(B[mh], 'TECNICO'), md = pCol(B[mh], 'DISTRITO'), mt = pCol(B[mh], 'TIPO CUADRILLA');
       if (fc >= 0 && pc >= 0) for (i = mh + 1; i < B.length; i++) { r = B[i]; if (!r || !r[mu] || /INSERTAR|TOTAL/.test(pU(r[mu]))) continue; var o = { _n: mn >= 0 ? String(r[mn] || '') : '', _d: md >= 0 ? String(r[md] || '') : '', _t: mt >= 0 ? String(r[mt] || '').trim() : '' };
         for (w = 0; typeof B[mh][pc + w] === 'number'; w++) o[B[mh][pc + w]] = [pN(r[fc + w]), pN(r[pc + w])];
         motos[String(r[mu]).trim()] = o; } } }
