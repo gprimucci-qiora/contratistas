@@ -412,7 +412,7 @@ function pgResNiv(c, j) {
   c.tecs.forEach(function (t) {
     var o = t.w[j], moto = o.esM, fol = moto ? o.motoFol || o.ord : o.ord;
     var k = !fol ? 'z' : moto ? (o.mt == null ? 'm' : 'm' + o.mt) : o.niv > 0 ? o.niv : 0;
-    if (!R[k]) { R[k] = { n: 0, fol: 0, fac: 0, dias: 0 }; F.splice(F.length - 1, 0, ['Motos · ' + (o.mt ? 'Tramo ' + o.mt : 'No llegó'), k]); }
+    if (!R[k]) { R[k] = { n: 0, fol: 0, fac: 0, dias: 0 }; F.splice(F.length - 1, 0, ['Motos · ' + (o.mt ? 'Precio ' + o.mt : 'No llegó'), k]); }
     var r = R[k];
     r.n++; r.fol += fol; r.fac += moto ? fol : o.ordM; r.dias += o.dias || 0;
   });
@@ -461,9 +461,11 @@ function pgRenderF(c) {
     var k = PGS.k; if (k === 'ap') return x.ap; if (k === 'sk') return x.t.tipo || ''; if (k === 'co') return x.t.coord ? titleName(x.t.coord) : '~'; if (k === 'tot' || k === 'fac') return x[k];
     var p = k.split(':'), o = x.t.w[+p[0]], m = o.esM;
     if (p[1] === 'niv') return m ? (o.mt == null ? -0.5 : o.mt) : (o.niv == null ? -1 : o.niv);
-    if (p[1] === 'res' && m) return o.motoFol; return o[p[1]] || 0;
+    if (p[1] === 'res' && m) return o.motoFol || o.ord; return o[p[1]] || 0;
   };
   ord.sort(function (a, b) { var x = sv(a), y = sv(b), r = typeof x === 'string' ? x.localeCompare(y, 'es') : x - y; return r * PGS.d || a.ap.localeCompare(b.ap, 'es'); });
+  var esMt = function (x) { return x.t.w.some(function (o) { return o.esM; }); }, motos = ord.filter(esMt);
+  ord = ord.filter(function (x) { return !esMt(x); });
   ord.forEach(function (x) {
     var t = x.t, i = x.i;
     h += '<tr><td class="nm"><a href="javascript:void 0" onclick="pgTecF(' + i + ')">' + esc(titleName(t.nombre)) + '</a><div class="pgsd">' + esc(t.u.join(' · ')) + '</div></td><td><span class="pgsk">' + esc(t.tipo || '—') + '</span></td><td class="pgco">' + (t.coord ? esc(titleName(t.coord)) : '—') + '</td>';
@@ -493,11 +495,32 @@ function pgRenderF(c) {
     h += '<td class="r pgwk' + op + '">' + (g.res + g.moto).toLocaleString('en-US') + '</td><td class="r' + op + '">' + g.man.toLocaleString('en-US') + '</td><td class="r' + op + '">' + g.emp.toLocaleString('en-US') + '</td><td class="r pgas' + op + '">' + g.dias.toLocaleString('en-US') + '</td><td class="' + op + '"></td>';
   });
   h += '<td class="r pgwk">' + G.tot.toLocaleString('en-US') + '</td><td class="r">' + G.fac.toLocaleString('en-US') + '</td></tr></tfoot></table></div></div>';
+  if (motos.length) {
+    var M = { s: S.map(function () { return { fol: 0, dias: 0 }; }), tot: 0 };
+    h += '<div class="blk"><div class="blk-h"><span class="t">Motos · pago por folio</span><span class="s">Otro esquema: se paga cada folio según los folios de la semana (precio 1, 2, 3…)</span></div><div class="tw2"><table class="rs pgt pgfx"><thead><tr>' + pgSth('ap', 'Moto', '', ' rowspan="2"') + pgSth('sk', 'Skill', '', ' rowspan="2"');
+    S.forEach(function (s) { h += '<th colspan="3" class="pgwk' + (s.abierta ? ' pgop' : '') + '">Sem ' + s.n + '<div class="pgsd">' + pgFecha(s.ini) + ' – ' + pgFecha(s.fin) + (s.abierta ? ' · en curso' : '') + '</div></th>'; });
+    h += pgSth('tot', 'Folios<br>totales', 'r pgwk', ' rowspan="2"') + '</tr><tr>';
+    S.forEach(function (s, j) { var op = s.abierta ? ' pgop' : ''; h += pgSth(j + ':res', 'Folios', 'r pgwk' + op) + pgSth(j + ':dias', 'Asist.', 'r' + op) + pgSth(j + ':niv', 'Precio', op); });
+    h += '</tr></thead><tbody>';
+    motos.forEach(function (x) {
+      var t = x.t, i = x.i;
+      h += '<tr><td class="nm"><a href="javascript:void 0" onclick="pgTecF(' + i + ')">' + esc(titleName(t.nombre)) + '</a><div class="pgsd">' + esc(t.u.join(' · ')) + '</div></td><td><span class="pgsk">' + esc(t.tipo || '—') + '</span></td>';
+      t.w.forEach(function (o, j) {
+        var ck = t.f && t.f[j] && t.f[j].length, op = S[j].abierta ? ' pgop' : '', f = o.motoFol || o.ord;
+        var at = ck ? ' pgck" onclick="pgFol(' + i + ',' + j + ')" title="Ver folios de la semana' : '';
+        h += '<td class="r pgwk' + op + at + '"><b>' + (f || '—') + '</b></td><td class="r pgas' + op + at + '">' + (o.dias || '—') + '</td><td class="' + op + at + '">' + pgNiv(o) + '</td>';
+        M.s[j].fol += f; M.s[j].dias += o.dias || 0;
+      });
+      M.tot += x.tot;
+      h += '<td class="r pgwk"><b>' + x.tot.toLocaleString('en-US') + '</b></td></tr>';
+    });
+    h += '</tbody><tfoot><tr><td colspan="2">Total</td>' + M.s.map(function (g, j) { var op = S[j].abierta ? ' pgop' : ''; return '<td class="r pgwk' + op + '">' + g.fol.toLocaleString('en-US') + '</td><td class="r pgas' + op + '">' + g.dias + '</td><td class="' + op + '"></td>'; }).join('') + '<td class="r pgwk">' + M.tot.toLocaleString('en-US') + '</td></tr></tfoot></table></div></div>';
+  }
   h += '</div>';
   return h;
 }
 function pgNiv(o) {
-  if (o.esM) return o.mt == null ? '<span class="pgnv">Destajo</span>' : o.mt ? '<span class="pgnv n' + Math.min(o.mt, 3) + '">Tramo ' + o.mt + '</span>' : '<span class="pgnv n0">No llegó</span>';
+  if (o.esM) return o.mt == null ? '<span class="pgnv">Destajo</span>' : o.mt ? '<span class="pgnv n' + Math.min(o.mt, 3) + '">Precio ' + o.mt + '</span>' : '<span class="pgnv n0">No llegó</span>';
   if (o.niv == null || o.niv < 0) return o.dias ? '—' : '';
   return o.niv ? '<span class="pgnv n' + o.niv + '">Nivel ' + o.niv + '</span>' : '<span class="pgnv n0">No llegó</span>';
 }
