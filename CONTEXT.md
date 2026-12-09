@@ -1,6 +1,6 @@
 # CONTEXT — Avance de Contratistas (QiORA Conecta)
 
-> Leer esto al retomar el proyecto. Última actualización: 2026-12-08.
+> Leer esto al retomar el proyecto. Última actualización: 2026-12-09.
 
 ## Qué es
 Página web estática (GitHub Pages) para que la **coordinadora de contratistas** vea cómo va cada contratista en el mes bajo el **nuevo esquema "destajo con póliza"** y descargue un HTML individual por contratista para mandárselo (WhatsApp, captura).
@@ -139,3 +139,10 @@ Descargas: "Descargar este contratista" (HTML) y "Descargar todos (.zip)" (JSZip
 - Confirmar si MEGE3GDLT2331 es error de captura en el Excel (tipo "Moto  " con póliza Planta Interna): si sí es moto, el Excel le paga un bono por OS que no le toca.
 - Nivel en el HTML de gerentes no considera faltas (≤4 días = 100 % de descuento): ¿marcar "Nivel N · sin pago por faltas"?
 - Coordinadores en 0 en Detalle de servicios (avisar a quien arma el Excel).
+
+### 2026-12-09 · Cuadre de folios noviembre y cambios de usuario
+- Diferencia 10,510 (herramienta) vs 10,883 (Resultados nov): 7 técnicos estaban como "Interno" en la hoja Tecnicos del archivo de bonos y con contratista en el de cálculo (373 folios). Giacomo corrigió la hoja Tecnicos.
+- **Carlos Martínez cambió de nombre de contratista a "YESENIA GUZMAN / ALEJANDRO DEL VALLE"**: mismo id `CARLOS` (HC y precios se conservan), se muestra como Yesenia Guzmán / Alejandro del Valle.
+- **Técnico con dos usuarios FFM en el mes = una sola cuadrilla** (`nomKey`: mismo nombre sin importar orden/acentos + contratista + distrito). Días = unión de fechas; se muestra el usuario más reciente y `t.usuarios` trae todos (usuario, folios, desde–hasta). Bloque "Cambio de usuario en el mes" bajo Alertas y popup del técnico con `viejo → nuevo`. Caso nov: Tepic MEGM4TEPT0101→MEGE3TEPT0206 (Cervantes) y MEGM4TEPT0100→MEGE3TEPT0205 (Flores) el 2-nov. El Excel los paga como 2 filas; los folios no cambian.
+- Verificado con el archivo de cálculo nov: 10,883 folios, HC 132, 9 contratistas.
+- Montos nov aún difieren del Excel (ELI, Yesenia, MA, MGG-Irapuato): pendiente revisar (asistencias del Excel vienen de Detalle de servicios).

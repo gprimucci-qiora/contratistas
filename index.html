@@ -780,7 +780,18 @@ function alertas(L){
   pa.slice(0,15).forEach(function(x){h+=tRow(x,(x.t.fol+x.t.fest)+' folios en '+x.t.d+' días',x.t.fpdT.toFixed(1),'fol/día')});
   if(pa.length>15)h+='<div class="emp">y '+(pa.length-15)+' más</div>';
   if(!pa.length)h+='<div class="emp">Nadie</div>';
-  return h+'</div></div></div>';
+  h+='</div></div></div>';
+  // Técnicos que cambiaron de usuario FFM en el mes: se cuentan como una sola cuadrilla (mismo nombre, contratista y distrito).
+  var cu=A.filter(function(x){return x.t.usuarios});
+  if(cu.length){
+    h+='<div class="blk"><div class="blk-h"><span class="t">Cambio de usuario en el mes</span><span class="s">'+cu.length+' técnico'+(cu.length>1?'s':'')+' · se cuentan como una sola cuadrilla</span></div><div class="cols cols2">';
+    cu.forEach(function(x){
+      var det=x.t.usuarios.map(function(v){return esc(v.u)+' · '+n0(v.n)+' folio'+(v.n===1?'':'s')+' · '+(v.desde===v.hasta?fechaC(v.desde):fechaC(v.desde)+'–'+fechaC(v.hasta))}).join('<br>');
+      h+='<div class="col"><button class="pr" onclick="IDX='+x.ci+';openTec('+x.ti+')"><div><div class="nm">'+esc(titleName(x.t.nombre))+'</div><div class="ms">'+esc(titleName(x.c.nombre))+'<br>'+det+'</div></div><div class="dd">'+x.t.usuarios.length+'<small>usuarios</small></div></button></div>';
+    });
+    h+='</div></div>';
+  }
+  return h;
 }
 function ranking(L){
   var A=allTecs(L).sort(function(a,b){return b.t.prodT-a.t.prodT}), top=A.slice(0,10), bot=A.slice(-10).reverse();
@@ -1083,7 +1094,7 @@ function openTec(i){
   var c=cur(), t=c.tecs[i], mk=RES.monthKey, y=+mk.slice(0,4), m=+mk.slice(5,7)-1;
   var fest=Calc.FESTIVOS.filter(function(f){return f.slice(0,7)===mk});
   var cls=t.grupo==='g'?'good':t.grupo==='a'?'mid':'bad';
-  var h='<div class="mh"><div><div class="t">'+esc(titleName(t.nombre))+'</div><div class="st">'+esc(t.u)+' · '+esc(titleName(t.sucursal.replace(/^CTA-TPI-INT-[A-Z]+\s*/,'')))+' · '+(t.tipo==='LM'?'López Mateos':'Tipo '+t.tipo)+'</div></div><button class="x" onclick="closeMo()">✕</button></div><div class="mb">';
+  var h='<div class="mh"><div><div class="t">'+esc(titleName(t.nombre))+'</div><div class="st">'+esc(t.usuarios?t.usuarios.map(function(v){return v.u}).join(' → '):t.u)+' · '+esc(titleName(t.sucursal.replace(/^CTA-TPI-INT-[A-Z]+\s*/,'')))+' · '+(t.tipo==='LM'?'López Mateos':'Tipo '+t.tipo)+'</div></div><button class="x" onclick="closeMo()">✕</button></div><div class="mb">';
   h+='<div class="kp">'+
      '<div class="k '+cls+'"><div class="l">Días trabajados</div><div class="v">'+t.d+'</div><div class="s">va a llegar a '+Math.round(t.dProj)+' · meta 25</div></div>'+
      '<div class="k '+(t.prodT>=3.5?'good':'bad')+'"><div class="l">Folios al día</div><div class="v">'+t.prodT.toFixed(1)+'</div><div class="s">proyectado · meta 3.5</div></div>'+

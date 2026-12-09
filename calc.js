@@ -4,7 +4,8 @@
   // Mes sin valores propios usa el último mes anterior definido.
   var CONTRATISTAS = [
     { id: 'OMAR', nombre: 'Omar Rivera', re: /OMAR RIVERA/ },
-    { id: 'CARLOS', nombre: 'Carlos Martínez Palacio / Alejandro del Valle', re: /CARLOS MARTINEZ/ },
+    // Dic-2026: cambió de nombre a Yesenia Guzmán; mismo contratista (mismo id, HC y precios).
+    { id: 'CARLOS', nombre: 'Yesenia Guzmán / Alejandro del Valle', re: /CARLOS MARTINEZ|YESENIA GUZMAN|ALEJANDRO DEL VALLE/ },
     { id: 'MGG', nombre: 'María Gpe González / Mario Hipólito González', re: /GONZALEZ ADAME|MARIA GPE GONZALEZ|MARIO HIPOLITO/ },
     { id: 'ESM', nombre: 'Esmeralda Vargas / Jesús Vargas', re: /ESMERALDA VARGAS/ },
     { id: 'ELI', nombre: 'Elizabeth Zavala / Mario Maciel', re: /ELIZABETH ZAVALA/ },
@@ -49,6 +50,8 @@
 
   function titleCase(s) { return String(s).trim().toLowerCase().replace(/(^|[\s\/])(\S)/g, function (m, a, b) { return a + b.toUpperCase(); }); }
   function norm(s) { return String(s || '').trim().toUpperCase(); }
+  // Nombre comparable: sin acentos, espacios ni orden de palabras ("FLORES BERRONES JOSE RENATO" = "JOSE RENATO FLORES BERRONES").
+  function nomKey(s) { return norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter(Boolean).sort().join(' '); }
   function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function habiles(y, m, hasta) { // lunes a sábado del mes hasta día `hasta`
     var n = 0; for (var d = 1; d <= hasta; d++) { if (new Date(y, m, d).getDay() !== 0) n++; } return n;
@@ -74,7 +77,12 @@
       if (r[1].slice(0, 7) !== monthKey) return;
       var t = tecnicos[r[0]]; if (!t || norm(t.contratista) === 'INTERNO') return;
       if (r[1] > corte) corte = r[1];
-      var x = per[r[0]] || (per[r[0]] = { u: r[0], dias: {}, fol: 0, sop: 0, reco: 0, fest: 0, porTipo: {} });
+      // Un técnico con dos usuarios (cambio de usuario en el mes) = una sola cuadrilla: misma persona, contratista y distrito.
+      var gk = nomKey(t.nombre || r[0]) + '|' + norm(t.contratista) + '|' + distDe(t.sucursal);
+      var x = per[gk] || (per[gk] = { u: r[0], us: {}, dias: {}, fol: 0, sop: 0, reco: 0, fest: 0, porTipo: {} });
+      var xu = x.us[r[0]] || (x.us[r[0]] = { u: r[0], n: 0, desde: r[1], hasta: r[1] });
+      xu.n++; if (r[1] < xu.desde) xu.desde = r[1]; if (r[1] > xu.hasta) xu.hasta = r[1];
+      if (xu.hasta >= x.us[x.u].hasta) x.u = r[0]; // se muestra el usuario más reciente
       x.dias[r[1]] = (x.dias[r[1]] || 0) + 1;
       x.porTipo[r[2] || 'Sin tipo'] = (x.porTipo[r[2] || 'Sin tipo'] || 0) + 1;
       if (fest.indexOf(r[1]) >= 0) { if (r[2] !== 'Recoleccion') x.fest++; return; }
@@ -85,8 +93,9 @@
     var totH = habiles(y, m, lastDay), pasH = habiles(y, m, corteDia), restH = Math.max(0, totH - pasH);
 
     var byC = {};
-    Object.keys(per).forEach(function (u) {
-      var x = per[u], t = tecnicos[u], c = norm(t.contratista);
+    Object.keys(per).forEach(function (gk) {
+      var x = per[gk], u = x.u, t = tecnicos[u], c = norm(t.contratista);
+      var usuarios = Object.keys(x.us).map(function (k) { return x.us[k]; }).sort(function (a, b) { return a.desde < b.desde ? -1 : 1; });
       var d = Object.keys(x.dias).length;
       var rate = Math.min(1, d / Math.max(1, pasH));
       var addD = rate * restH;
@@ -104,7 +113,7 @@
       var tec = { u: u, nombre: t.nombre || u, sucursal: t.sucursal, dist: dist, tipo: tipo,
         d: d, dProj: Math.min(totH, d + addD), maxPos: d + restH,
         fol: x.fol, folProj: x.fol + fpd * addD, sop: x.sop, reco: x.reco, fest: x.fest, k: k,
-        porDia: x.dias, porTipo: x.porTipo, fpd: fpd, sinAct: sinAct, ultimo: ultimo, fpdT: d ? (x.fol + x.fest) / d : 0 };
+        porDia: x.dias, porTipo: x.porTipo, usuarios: usuarios.length > 1 ? usuarios : null, fpd: fpd, sinAct: sinAct, ultimo: ultimo, fpdT: d ? (x.fol + x.fest) / d : 0 };
       var ent = matchC(c, dist), key = ent ? ent.id : c;
       (byC[key] = byC[key] || { id: ent && ent.id, nombre: ent ? ent.nombre : titleCase(t.contratista), tecs: [] }).tecs.push(tec);
     });
