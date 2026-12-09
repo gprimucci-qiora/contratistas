@@ -79,13 +79,14 @@
       if (r[1] > corte) corte = r[1];
       // Un técnico con dos usuarios (cambio de usuario en el mes) = una sola cuadrilla: misma persona, contratista y distrito.
       var gk = nomKey(t.nombre || r[0]) + '|' + norm(t.contratista) + '|' + distDe(t.sucursal);
-      var x = per[gk] || (per[gk] = { u: r[0], us: {}, dias: {}, fol: 0, sop: 0, reco: 0, fest: 0, porTipo: {} });
+      var x = per[gk] || (per[gk] = { u: r[0], us: {}, dias: {}, fol: 0, sop: 0, reco: 0, fest: 0, festReco: 0, porTipo: {} });
       var xu = x.us[r[0]] || (x.us[r[0]] = { u: r[0], n: 0, desde: r[1], hasta: r[1] });
       xu.n++; if (r[1] < xu.desde) xu.desde = r[1]; if (r[1] > xu.hasta) xu.hasta = r[1];
       if (xu.hasta >= x.us[x.u].hasta) x.u = r[0]; // se muestra el usuario más reciente
       x.dias[r[1]] = (x.dias[r[1]] || 0) + 1;
       x.porTipo[r[2] || 'Sin tipo'] = (x.porTipo[r[2] || 'Sin tipo'] || 0) + 1;
-      if (fest.indexOf(r[1]) >= 0) { if (r[2] !== 'Recoleccion') x.fest++; return; }
+      // Día festivo: folios aparte (precio sin descuento + bono); las recolecciones se pagan a $150 (no cuentan para el bono ni la productividad).
+      if (fest.indexOf(r[1]) >= 0) { if (r[2] !== 'Recoleccion') x.fest++; else x.festReco++; return; }
       x.fol++; if (r[2] === 'Soporte') x.sop++; if (r[2] === 'Recoleccion') x.reco++;
     });
     if (!corte) return { monthKey: monthKey, contratistas: [] };
@@ -112,7 +113,7 @@
       var dist = distDe(t.sucursal), tipo = tipoDist(dist);
       var tec = { u: u, nombre: t.nombre || u, sucursal: t.sucursal, dist: dist, tipo: tipo,
         d: d, dProj: d + addD, maxPos: d + restH,
-        fol: x.fol, folProj: x.fol + fpd * addD, sop: x.sop, reco: x.reco, fest: x.fest, k: k,
+        fol: x.fol, folProj: x.fol + fpd * addD, sop: x.sop, reco: x.reco, fest: x.fest, festReco: x.festReco, k: k,
         porDia: x.dias, porTipo: x.porTipo, usuarios: usuarios.length > 1 ? usuarios : null, fpd: fpd, sinAct: sinAct, ultimo: ultimo, fpdT: d ? (x.fol + x.fest) / d : 0 };
       var ent = matchC(c, dist), key = ent ? ent.id : c;
       (byC[key] = byC[key] || { id: ent && ent.id, nombre: ent ? ent.nombre : titleCase(t.contratista), tecs: [] }).tecs.push(tec);
@@ -139,9 +140,9 @@
           var pr = t.base + (precioA_ - P.base.A), s = t.sop, rc = t.reco, f = t.fol, fe = t.fest;
           if (proj) { s *= t.k; rc *= t.k; f = t.folProj; }
           var otras = f - s - rc;
-          tot += otras * pr + s * (pr - P.soporte) + rc * P.reco + fe * pr + (fe >= P.festMin ? P.festBono : 0);
+          tot += otras * pr + s * (pr - P.soporte) + (rc + t.festReco) * P.reco + fe * pr + (fe >= P.festMin ? P.festBono : 0);
           if (store) { t[store] = tot - before; t.precio = pr; }
-          if (store === 'pago') t.comp = { otras: otras, otrasM: otras * pr, sop: s, sopM: s * (pr - P.soporte), reco: rc, recoM: rc * P.reco,
+          if (store === 'pago') t.comp = { otras: otras, otrasM: otras * pr, sop: s, sopM: s * (pr - P.soporte), reco: rc + t.festReco, recoM: (rc + t.festReco) * P.reco,
             fest: fe, festM: fe * pr + (fe >= P.festMin ? P.festBono : 0) };
         });
         return tot;
