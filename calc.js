@@ -111,7 +111,7 @@
       }
       var dist = distDe(t.sucursal), tipo = tipoDist(dist);
       var tec = { u: u, nombre: t.nombre || u, sucursal: t.sucursal, dist: dist, tipo: tipo,
-        d: d, dProj: Math.min(totH, d + addD), maxPos: d + restH,
+        d: d, dProj: d + addD, maxPos: d + restH,
         fol: x.fol, folProj: x.fol + fpd * addD, sop: x.sop, reco: x.reco, fest: x.fest, k: k,
         porDia: x.dias, porTipo: x.porTipo, usuarios: usuarios.length > 1 ? usuarios : null, fpd: fpd, sinAct: sinAct, ultimo: ultimo, fpdT: d ? (x.fol + x.fest) / d : 0 };
       var ent = matchC(c, dist), key = ent ? ent.id : c;
