@@ -443,6 +443,7 @@ table.ecd tfoot td{font-size:14px!important}
 .ecwarn{max-width:1120px;margin:20px auto 0;padding:12px 16px;background:var(--amb-lt);border:1px solid #f5dd9e;border-radius:12px;font-size:13px;color:var(--amb-dk)}
 .ecom{font-size:12px;color:var(--g5);padding:12px;line-height:1.5}
 @media print{.tabbar,.side{display:none}#ecApp{display:block}}
+.fl{margin-top:14px}.fl summary{cursor:pointer;font-weight:700;font-size:13px;padding:8px 0}.tt.fol{font-size:12px;width:100%}.tt.fol th{text-align:left;font-size:10px;text-transform:uppercase;color:var(--g5);padding:6px 8px;border-bottom:1px solid var(--g2)}.tt.fol td{padding:5px 8px;border-bottom:1px solid #f1f1f1}.tt.fol tfoot td{font-weight:800;border-top:2px solid var(--ink)}
 </style></head><body>
 <div class="tabbar"><button id="tabA" class="on" onclick="setTab('a')">Avance de póliza</button><button id="tabE" onclick="setTab('e')">Estado de cuenta</button><button id="tabI" onclick="setTab('i')">Cuadrillas internas</button></div>
 
@@ -456,7 +457,7 @@ table.ecd tfoot td{font-size:14px!important}
     <div class="lg"><img src="" data-logo alt="QiORA Conecta"><div class="sub">Avance de contratistas</div></div>
     <div class="mes"><label>Mes</label><select id="mes"></select></div>
     <div class="nvtop" id="nvtop"></div><div class="lst"><div class="ttl">Contratistas</div><div id="clist"></div></div>
-    <div class="ft"><button id="dlOne" style="background:var(--ink);margin-bottom:8px">⬇ Descargar este contratista</button><button id="dlAll" style="background:#fff;color:var(--ink);border:1px solid var(--g2);margin-bottom:8px">⬇ Descargar todos (.zip)</button><button id="rulesBtn">ⓘ Reglas del esquema</button><span class="ch" id="chg">Cargar otro archivo</span></div>
+    <div class="ft"><button id="dlOne" style="background:var(--ink);margin-bottom:8px">⬇ Descargar este contratista</button><button id="dlAll" style="background:#fff;color:var(--ink);border:1px solid var(--g2);margin-bottom:8px">⬇ Descargar todos (.zip)</button><button id="dlCFO" style="background:#fff;color:var(--ink);border:1px solid var(--g2);margin-bottom:8px">⬇ HTML completo (CFO)</button><button id="rulesBtn">ⓘ Reglas del esquema</button><span class="ch" id="chg">Cargar otro archivo</span></div>
   </aside>
   <main class="main"><div id="view"></div></main>
 </div>
@@ -516,7 +517,7 @@ self.onmessage = function (e) {
       if (!t) { sinTec[u] = (sinTec[u] || 0) + 1; continue; }
       months[key.slice(0, 7)] = 1;
       rows.push([u, key, x[iSv]]);
-      if (String(t.contratista || '').trim().toUpperCase() === 'INTERNO') (fol[u] || (fol[u] = [])).push([key, x[iOS] == null ? '' : String(x[iOS]), x[iOT] == null ? '' : String(x[iOT]), x[iTp] || '', x[iSt] || '', x[iSv] || '']);
+      (fol[u] || (fol[u] = [])).push([key, x[iOS] == null ? '' : String(x[iOS]), x[iOT] == null ? '' : String(x[iOT]), x[iTp] || '', x[iSt] || '', x[iSv] || '']);
     }
     post('Leyendo bonos de internas…');
     var pago = null; try { pago = leerPago(wb); } catch (er) { pago = { error: er.message }; }
@@ -595,8 +596,8 @@ function stripC(c){ // solo lo que la página individual necesita
 function buildExport(c){
   var css=document.querySelector('style').textContent;
   var lite='var P='+JSON.stringify(Calc.P)+';var Calc={P:P,FESTIVOS:'+JSON.stringify(Calc.FESTIVOS)+',precioA:'+Calc.precioA.toString()+'};';
-  var fns=[esc,fmt,cap,titleName,openMo,closeMo,cur,counts,renderC,openTec,priceTable,openRules,sucName,setSucC,togSuc,sucBlock,parteBlock,montoDesglose].map(function(f){return f.toString()}).join('\n');
-  var data='var MESES='+JSON.stringify(MESES)+';var RES='+JSON.stringify({monthKey:RES.monthKey,corte:RES.corte,contratistas:[stripC(c)]}).replace(/</g,'\\u003c')+';var IDX=0,RT="A",SUC="ALL",SUCOPEN={};';
+  var fns=[esc,fmt,cap,titleName,openMo,closeMo,cur,counts,renderC,openTec,priceTable,openRules,sucName,setSucC,togSuc,sucBlock,parteBlock,montoDesglose,folioPago,folioList,fechaC].map(function(f){return f.toString()}).join('\n');
+  var data='var MESES='+JSON.stringify(MESES)+';var MES_C='+JSON.stringify(MES_C)+';var RES='+JSON.stringify({monthKey:RES.monthKey,corte:RES.corte,contratistas:[stripC(c)]}).replace(/</g,'\\u003c')+';var IDX=0,RT="A",SUC="ALL",SUCOPEN={};';
   var js=lite+'\n'+data+'\n'+fns+'\nfunction $(id){return document.getElementById(id)}\nfunction sidebar(){}\n'+
     'document.getElementById("mo").onclick=function(e){if(e.target.id==="mo")closeMo()};document.addEventListener("keydown",function(e){if(e.key==="Escape")closeMo()});renderC();';
   return '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
@@ -606,6 +607,30 @@ function buildExport(c){
     '<div id="view"></div><div class="mo" id="mo"><div class="mc" id="mc"></div></div>'+
     '<script>'+js+'<\/script></body></'+'html>';
 }
+// ===== HTML completo para el CFO: resumen + todos los contratistas + técnicos + folios, sin Excel =====
+function buildExportCFO(){
+  var css=document.querySelector('style').textContent;
+  var lite='var P='+JSON.stringify(Calc.P)+';var Calc={P:P,FESTIVOS:'+JSON.stringify(Calc.FESTIVOS)+',precioA:'+Calc.precioA.toString()+'};';
+  var fns=[esc,fmt,cap,titleName,n0,fechaC,openMo,closeMo,cur,counts,pick,setF,go,renderRes,alertas,ranking,allTecs,tRow,renderC,openTec,priceTable,openRules,sucName,setSucC,togSuc,sucBlock,parteBlock,montoDesglose,folioPago,folioList].map(function(f){return f.toString()}).join('\n');
+  var R={monthKey:RES.monthKey,corte:RES.corte,contratistas:RES.contratistas.map(stripC)};
+  var data='var MESES='+JSON.stringify(MESES)+';var MES_C='+JSON.stringify(MES_C)+';var ALERTA='+JSON.stringify(ALERTA)+';var RES='+JSON.stringify(R).replace(/</g,'\\u003c')+
+    ';var IDX=0,RT="A",SUC="ALL",SUCOPEN={},FILTER="all",VIEW="res",HC_SRC="hc.json",HC_DIRTY=false;';
+  var side='function sidebar(){$("nvtop").innerHTML=\'<button class="nv\'+(VIEW==="res"?" on":"")+\'" onclick="go(\\\'res\\\')">▦ Resumen del mes</button>\';var h="";'+
+    'RES.contratistas.forEach(function(c,i){var g=counts(c);h+=\'<button class="ci\'+(i===IDX&&VIEW==="c"?" on":"")+\'" onclick="pick(\'+i+\')"><div class="cn">\'+esc(titleName(c.nombre))+\'</div><div class="cm"><span>\'+(c.error?"sin HC":fmt(c.precioTipo)+" / folio")+\'</span><span class="sem"><i style="background:var(--red)"></i>\'+g.r+\' <i style="background:var(--amb);margin-left:4px"></i>\'+g.a+\' <i style="background:var(--qg);margin-left:4px"></i>\'+g.g+"</span></div></button>"});$("clist").innerHTML=h}'+
+    '\nfunction render(){if(VIEW==="res")return renderRes();renderC()}';
+  var js=lite+'\n'+data+'\n'+fns+'\nfunction $(id){return document.getElementById(id)}\n'+side+'\n'+
+    'document.getElementById("mo").onclick=function(e){if(e.target.id==="mo")closeMo()};document.addEventListener("keydown",function(e){if(e.key==="Escape")closeMo()});render();';
+  var mk=RES.monthKey, mesN=MESES[+mk.slice(5,7)-1];
+  return '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
+    '<title>Contratistas '+mesN+' '+mk.slice(0,4)+' · para aprobación</title><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">'+
+    '<style>'+css+'</style></head><body>'+
+    '<div id="app"><aside class="side"><div class="lg"><img src="'+LOGO+'" alt="QiORA Conecta"><div class="sub">Contratistas · '+mesN+' '+mk.slice(0,4)+'<br>datos al '+(+RES.corte.slice(8,10))+' de '+mesN+'</div></div>'+
+    '<div class="nvtop" id="nvtop"></div><div class="lst"><div class="ttl">Contratistas</div><div id="clist"></div></div>'+
+    '<div class="ft"><button onclick="openRules()">ⓘ Reglas del esquema</button></div></aside>'+
+    '<main class="main"><div id="view"></div></main></div><div class="mo" id="mo"><div class="mc" id="mc"></div></div>'+
+    '<script>'+js+'<\/script></body></'+'html>';
+}
+function downloadCFO(){saveBlob(new Blob([buildExportCFO()],{type:'text/html'}),'Contratistas_CFO_'+RES.monthKey+'_al'+RES.corte.slice(8,10)+'.html')}
 function saveBlob(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
 function downloadOne(){var c=cur();if(c.error)return alertBox('Este contratista no tiene HC autorizado.');saveBlob(new Blob([buildExport(c)],{type:'text/html'}),exportName(c))}
 function downloadAll(){
@@ -663,9 +688,14 @@ function onParsed(d){
   var n=Object.keys(DATA.sinTec).length; if(n)console.warn(n+' técnicos sin fila en Tecnicos');
   VIEW='res'; HC_READY.then(run);
 }
-function run(){RES=Calc.compute(DATA.rows,DATA.tec,$('mes').value);IDX=Math.min(IDX,RES.contratistas.length-1);IDX=Math.max(IDX,0);render()}
+function run(){RES=Calc.compute(DATA.rows,DATA.tec,$('mes').value);addFolios();IDX=Math.min(IDX,RES.contratistas.length-1);IDX=Math.max(IDX,0);render()}
+// Lista de folios del mes por técnico (para el detalle y el HTML del CFO): [fecha, OS, OT, Tipo, SubTipo, Servicio]
+function addFolios(){var mk=RES.monthKey,F=DATA.fol||{};RES.contratistas.forEach(function(c){(c.tecs||[]).forEach(function(t){
+  var us=t.usuarios?t.usuarios.map(function(v){return v.u}):[t.u],a=[];
+  us.forEach(function(u){(F[u]||[]).forEach(function(f){if(f[0].slice(0,7)===mk)a.push(f)})});
+  a.sort(function(x,y){return x[0]<y[0]?-1:x[0]>y[0]?1:0});t.folios=a})})}
 $('mes').onchange=run;
-$('rulesBtn').onclick=openRules;$('dlOne').onclick=downloadOne;$('dlAll').onclick=downloadAll;
+$('rulesBtn').onclick=openRules;$('dlOne').onclick=downloadOne;$('dlAll').onclick=downloadAll;$('dlCFO').onclick=downloadCFO;
 $('chg').onclick=function(){location.reload()};
 $('mo').onclick=function(e){if(e.target===$('mo'))closeMo()};
 var FILTER='all';
@@ -1090,6 +1120,18 @@ function parteBlock(c){
   h+='</tbody><tfoot><tr><td>Total</td><td class="r">'+c.hc+'</td><td class="r">'+c.activos+'</td><td class="r">'+c.proy.asist+'</td><td class="r">'+c.proy.prod.toFixed(1)+'</td><td></td><td></td><td class="r">'+fmt(c.precioTipo)+'</td><td class="r">'+fmt(c.cobrado)+'</td>'+(fin?'':'<td class="r">'+fmt(c.cierre)+'</td>')+'</tr></tfoot></table></div>';
   return h+'<div class="how">El precio por folio de cada distrito es el de la tabla de su tipo (Tipo A, Tipo B o López Mateos) con el ajuste por días y folios de ese distrito. El total usa el promedio ponderado por folios.</div></div>';
 }
+function folioPago(t,f,fest){var sv=f[5],fe=fest.indexOf(f[0])>=0;
+  if(sv==='Recoleccion')return [Calc.P.reco,'Recolección'+(fe?' · festivo':'')];
+  if(fe)return [t.precio,'Día festivo'];
+  if(sv==='Soporte')return [t.precio-Calc.P.soporte,'Soporte (−$'+Calc.P.soporte+')'];
+  return [t.precio,'Folio'];}
+function folioList(t,fest){var L=t.folios||[];if(!L.length)return '';
+  var tot=0,h='<details class="fl"><summary>Ver los '+L.length+' folios del mes</summary><div class="tw2"><table class="tt fol"><thead><tr><th>Día</th><th>OS</th><th>OT</th><th>Tipo</th><th>SubTipo</th><th>Se paga como</th><th class="r">Monto*</th></tr></thead><tbody>';
+  L.forEach(function(f){var p=folioPago(t,f,fest);tot+=p[0];
+    h+='<tr><td>'+fechaC(f[0])+'</td><td>'+esc(f[1])+'</td><td>'+esc(f[2])+'</td><td>'+esc(f[3])+'</td><td>'+esc(f[4])+'</td><td>'+p[1]+'</td><td class="r">'+fmt(p[0])+'</td></tr>'});
+  var bono=t.fest>=Calc.P.festMin?Calc.P.festBono:0;
+  if(bono)h+='<tr><td colspan="6">Bono día festivo ('+t.fest+' folios)</td><td class="r">'+fmt(bono)+'</td></tr>';
+  return h+'</tbody><tfoot><tr><td colspan="6">Total</td><td class="r">'+fmt(tot+bono)+'</td></tr></tfoot></table></div></details>';}
 function openTec(i){
   var c=cur(), t=c.tecs[i], mk=RES.monthKey, y=+mk.slice(0,4), m=+mk.slice(5,7)-1;
   var fest=Calc.FESTIVOS.filter(function(f){return f.slice(0,7)===mk});
@@ -1121,6 +1163,7 @@ function openTec(i){
           :t.grupo==='a'?['a',t.dProj<24.5?'<b>Puede llegar.</b> Si no falta ningún día más llega a '+Math.round(t.maxPos)+' días.':'<b>Puede llegar.</b> Viene diario; le faltan unos '+t.faltaFolSem+' folios más por semana para llegar a 3.5 al día.']
           :['g','<b>Va muy bien.</b> Está en la meta de días y de folios. ¡Que siga así!'];
   h+='<div class="note '+note[0]+'">'+note[1]+'</div>';
+  h+=folioList(t,fest);
   h+='<div class="how" style="margin-top:12px">* Antes de descuentos. Montos estimados, no oficiales ni garantizados.</div></div>';
   openMo(h);
 }
